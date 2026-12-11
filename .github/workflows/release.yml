@@ -127,7 +127,7 @@ jobs:
         run: bash scripts/linux-appimage.sh
       - name: Publish AppImage
         if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           files: |
             dist/AppAttic-x86_64.AppImage
@@ -152,9 +152,9 @@ jobs:
     # rather than in every job that wanted it.
     needs: [gate]
     if: false  # optional; re-enable when AppAtticUI CI build is stable
-    # macos-14 is the arm64 image, so the runner is arm64 and every artifact
+    # macos-15 is the arm64 image, so the runner is arm64 and every artifact
     # this job names `-macos-arm64` is the architecture it actually builds.
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 60
     continue-on-error: true
     # Same as linux-appimage: this job publishes through action-gh-release, and
@@ -214,7 +214,7 @@ jobs:
         run: bash scripts/release-notes.sh "$GITHUB_REF_NAME" > "$RUNNER_TEMP/release-notes.md"
       - name: Publish macOS zip
         if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           files: |
             dist/AppAttic-macos-arm64.zip

@@ -926,6 +926,7 @@ check_container_digests() {
                     fi
                     arch_digest="$digest"
                     ;;
+                *) ;;
             esac
         done < <(grep -hE '^[[:space:]]*container:[[:space:]]+(swift|archlinux):' "$workflow" || true)
     done
@@ -952,6 +953,7 @@ check_container_digests() {
                     fi
                     arch_digest="$digest"
                     ;;
+                *) ;;
             esac
         done < <(grep -hE '^FROM[[:space:]]+(swift|archlinux):' "$image" || true)
     done

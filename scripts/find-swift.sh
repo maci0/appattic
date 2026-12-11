@@ -21,14 +21,17 @@ appattic_find_swift() {
 # so a preflight can name the exact toolchain it needs. Same contract as
 # appattic_zig_version: loud on a missing or empty pin.
 appattic_swift_version() {
-    local ver
-    if [[ ! -r "$ROOT/.swift-version" ]]; then
-        echo "error: missing $ROOT/.swift-version; the required Swift version is declared there" >&2
+    local ver pin="$ROOT/.swift-version"
+    if [[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_OS:-}" == macOS ]]; then
+        pin="$ROOT/.swift-version-macos-ci"
+    fi
+    if [[ ! -r "$pin" ]]; then
+        echo "error: missing Swift version pin: $pin" >&2
         return 1
     fi
-    ver="$(tr -d '[:space:]' < "$ROOT/.swift-version")"
+    ver="$(tr -d '[:space:]' < "$pin")"
     if [[ -z "$ver" ]]; then
-        echo "error: empty $ROOT/.swift-version" >&2
+        echo "error: empty $pin" >&2
         return 1
     fi
     printf '%s\n' "$ver"
@@ -38,7 +41,7 @@ appattic_require_swift() {
     local want
     want="$(appattic_swift_version)" || exit 1
     if ! appattic_find_swift; then
-        echo "error: swift missing (need $want, see .swift-version)" >&2
+        echo "error: swift missing (need $want)" >&2
         echo "Linux: ./scripts/linux-deps.sh --install-swift" >&2
         echo "       then: export PATH=\"/opt/swift/usr/bin:\$PATH\"" >&2
         echo "       (without root: PATH=\"$ROOT/.deps/swift/usr/bin:\$PATH\")" >&2
@@ -51,7 +54,7 @@ appattic_require_swift() {
     case "$ver" in
         *"Swift version $want "*|*"Apple Swift version $want "*) ;;
         *)
-            echo "error: need Swift $want from .swift-version (have: $ver)" >&2
+            echo "error: need Swift $want (have: $ver)" >&2
             exit 1
             ;;
     esac

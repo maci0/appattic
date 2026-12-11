@@ -19,7 +19,9 @@ func truncateISOFractionalSeconds(_ s: String, maxDigits: Int = 3) -> String {
     return String(s[..<keepEnd]) + String(s[digitEnd...])
 }
 
-/// Configured once and never mutated, so concurrent `date(from:)` is safe.
+// Foundation lazily creates formatter backing state even without configuration changes.
+private let dateFormatterLock = NSLock()
+
 private let isoFractionalFormatter: ISO8601DateFormatter = {
     let f = ISO8601DateFormatter()
     f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
@@ -49,8 +51,6 @@ private let isoFallbackFormats = [
     "yyyy-MM-dd",
 ]
 
-/// One formatter per format, built once. `dateFormat` is never mutated after this,
-/// so parallel parses do not race on shared mutable state.
 private let isoFallbackFormatters: [DateFormatter] = isoFallbackFormats.map { fmt in
     let f = DateFormatter()
     f.locale = Locale(identifier: "en_US_POSIX")
@@ -213,6 +213,8 @@ func parseISODateViaFormatters(_ raw: String) -> Date? {
         }
     }
 
+    dateFormatterLock.lock()
+    defer { dateFormatterLock.unlock() }
     for s in variants {
         if let d = tryISO(s) { return d }
     }
@@ -225,7 +227,6 @@ func parseISODateViaFormatters(_ raw: String) -> Date? {
     return nil
 }
 
-/// Configured once and never mutated, so concurrent `string(from:)` is safe.
 private let isoStringFormatter: ISO8601DateFormatter = {
     let f = ISO8601DateFormatter()
     f.formatOptions = [.withInternetDateTime]
@@ -235,6 +236,8 @@ private let isoStringFormatter: ISO8601DateFormatter = {
 
 public func isoString(_ date: Date?) -> String? {
     guard let date else { return nil }
+    dateFormatterLock.lock()
+    defer { dateFormatterLock.unlock() }
     return isoStringFormatter.string(from: date)
 }
 
@@ -276,8 +279,6 @@ public func calendarDaysSince(
 }
 
 
-/// One formatter, built once. `dateFormat` is never mutated after this,
-/// so parallel parses do not race on shared mutable state.
 private let mdlsDateFormatter: DateFormatter = {
     let f = DateFormatter()
     f.locale = Locale(identifier: "en_US_POSIX")
@@ -292,6 +293,8 @@ public func parseMdlsDate(_ value: String) -> Date? {
     var v = value.trimmingCharacters(in: .whitespacesAndNewlines)
     v = v.trimmingCharacters(in: CharacterSet(charactersIn: "\""))
     if v.isEmpty || v == "(null)" { return nil }
+    dateFormatterLock.lock()
+    defer { dateFormatterLock.unlock() }
     return mdlsDateFormatter.date(from: v)
 }
 
