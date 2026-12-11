@@ -1,4 +1,9 @@
-# AppAttic
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.svg">
+    <img src="docs/logo-light.svg" alt="AppAttic" width="360">
+  </picture>
+</h1>
 
 Finds the data uninstalled apps leave behind, the software you no longer use, packages nothing needs, and what fills your disk, on macOS and Linux. One CLI for both, and a native window on each.
 

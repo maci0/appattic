@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 112" width="440" height="112" role="img" aria-label="appattic">
+  <title>appattic</title>
+  <g transform="translate(4 4) scale(0.40625)">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#241e36"/>
+      <stop offset="100%" stop-color="#120f1c"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.38"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="45%" r="48%">
+      <stop offset="0%" stop-color="#fbbf24" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#fbbf24" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect x="14" y="14" width="228" height="228" rx="54" fill="url(#tile)"/>
+  <rect x="14" y="14" width="228" height="228" rx="54" fill="url(#glow)"/>
+  <rect x="15.5" y="15.5" width="225" height="225" rx="52.5" fill="none" stroke="url(#rim)" stroke-width="2.5"/>
+  <!-- Attic roofline -->
+  <path d="M46 118 L128 54 L210 118" fill="none" stroke="#e2e8f0" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Stacked boxes inside attic -->
+  <rect x="74" y="124" width="48" height="36" rx="8" fill="#a78bfa"/>
+  <rect x="134" y="124" width="48" height="36" rx="8" fill="#6366f1"/>
+  <rect x="100" y="168" width="56" height="32" rx="8" fill="#fbbf24"/>
+  <!-- Clean sparkle -->
+  <path d="M188 64 L193 77 L206 82 L193 87 L188 100 L183 87 L170 82 L183 77 Z" fill="#fde68a"/>
+
+  </g>
+  <text x="128" y="75" font-family="system-ui, -apple-system, 'Segoe UI', Inter, sans-serif" font-size="56" letter-spacing="-1.2"><tspan font-weight="400" fill="#c4b5fd">App</tspan><tspan font-weight="750" fill="#f8fafc">Attic</tspan></text>
+</svg>
