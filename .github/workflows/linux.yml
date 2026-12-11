@@ -20,6 +20,8 @@ jobs:
     # builds without AppAtticUI.
     env:
       APPATTIC_NO_MAC_UI: "1"
+      # Swift 5.10.1 cannot import the newer SDK headers in Xcode 16.4.
+      DEVELOPER_DIR: /Applications/Xcode_16.2.app/Contents/Developer
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -38,7 +40,7 @@ jobs:
             .swiftpm
           # Include the runner image so a toolchain change cannot restore old builds.
           key: >-
-            ${{ runner.os }}-macos-15-${{ github.job }}-${{
+            ${{ runner.os }}-macos-15-xcode-16.2-${{ github.job }}-${{
             hashFiles('Package.resolved', 'Package.swift', '.swift-version',
             'Sources/**/*.swift', 'tests/**/*.swift',
             'benchmarks/**/*.swift') }}
