@@ -749,9 +749,12 @@ final class PackagingTests: XCTestCase {
             let stub = fm.temporaryDirectory.appendingPathComponent("appattic-stubbin-\(UUID().uuidString)")
             try fm.createDirectory(at: stub, withIntermediateDirectories: true)
             defer { try? fm.removeItem(at: stub) }
-            let pin = try String(
-                contentsOf: root.appendingPathComponent(".swift-version"), encoding: .utf8
-            ).trimmingCharacters(in: .whitespacesAndNewlines)
+            let (pinRc, pinOut, pinErr) = runCommand(
+                ["/bin/bash", "-c", #"ROOT="$1"; source "$ROOT/scripts/find-swift.sh"; appattic_swift_version"#,
+                 "find-swift", root.path], timeout: 60
+            )
+            XCTAssertEqual(pinRc, 0, pinErr)
+            let pin = pinOut.trimmingCharacters(in: .whitespacesAndNewlines)
             let sh = stub.appendingPathComponent("swift")
             let plural = executed == 1 ? "" : "s"
             try """

@@ -20,8 +20,8 @@ jobs:
     # builds without AppAtticUI.
     env:
       APPATTIC_NO_MAC_UI: "1"
-      # Swift 5.10.1 cannot import the newer SDK headers in Xcode 16.4.
-      DEVELOPER_DIR: /Applications/Xcode_16.2.app/Contents/Developer
+      # Use Xcode’s bundled Swift with its matching SDK.
+      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -40,19 +40,10 @@ jobs:
             .swiftpm
           # Include the runner image so a toolchain change cannot restore old builds.
           key: >-
-            ${{ runner.os }}-macos-15-xcode-16.2-${{ github.job }}-${{
-            hashFiles('Package.resolved', 'Package.swift', '.swift-version',
+            ${{ runner.os }}-macos-15-xcode-16.4-${{ github.job }}-${{
+            hashFiles('Package.resolved', 'Package.swift', '.swift-version-macos-ci',
             'Sources/**/*.swift', 'tests/**/*.swift',
             'benchmarks/**/*.swift') }}
-      # shortcut: retain the Swift 5.10.1 installer until setup-swift v3 is verified on this runner.
-      - uses: swift-actions/setup-swift@7ca6abe6b3b0e8b5421b88be48feee39cbf52c6a # v2.4.0
-        with:
-          swift-version: "5.10.1"
-      # .swift-version, but without AppAtticUI: swift-cross-ui 0.2.1 needs a
-      # Swift 6 compiler, and Swift 6.1's SIL lifetime pass crashes on
-      # swift-mutex 0.0.6 (fixed on swift main only, not in 6.2). The macOS UI
-      # build stays in release.yml (macos-ui), which is disabled until it is
-      # stable again.
       - name: Test scan library
         run: bash scripts/test.sh
       - name: Build CLI

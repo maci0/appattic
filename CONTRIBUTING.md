@@ -61,7 +61,7 @@ bash scripts/lint.sh
 
 `bash scripts/check.sh --help` lists each mode's steps. `--core` is for work in `core/src/`, `core/host/`, or `packaging/`; it is not the CI gate, and its last line names the Swift steps it skipped. The default mode refuses to start without Swift, so an unrun test cannot pass unnoticed.
 
-Use `scripts/test.sh`, not `swift test`. It passes `--disable-automatic-resolution`, checks the toolchain against `.swift-version`, and sets `APPATTIC_NO_MAC_UI=1` on macOS; a bare `swift test` builds every target, including `AppAtticUI`, and fails on the pinned toolchain. The CI jobs call the same script.
+Use `scripts/test.sh`, not `swift test`. It passes `--disable-automatic-resolution`, checks the toolchain against `.swift-version`, and sets `APPATTIC_NO_MAC_UI=1` on macOS; a bare `swift test` builds every target, including `AppAtticUI`, and fails on the pinned toolchain. CI calls the same script. Its macOS scan-library and CLI job uses Xcode 16.4 and checks the bundled Swift against `.swift-version-macos-ci`.
 
 A filter that matches no test fails rather than passing. `swift test` exits 0 after running zero tests, so a misspelled class reads green; `scripts/test.sh` refuses that, and `core/build.sh` does the same for a `zig test` filter. The Zig filter is scoped to the named module, because `zig test` on one file also runs the tests of every file it imports, and an unscoped name could go green while the module you edited went untested.
 
