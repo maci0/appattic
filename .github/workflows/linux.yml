@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   macos:
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 30
     # One place, so a step added later cannot miss it: every step in this job
     # builds without AppAtticUI.
@@ -36,17 +36,13 @@ jobs:
           path: |
             .build
             .swiftpm
-          # Same toolchain and same inputs as the Linux test job's key, and the
-          # same refusal of restore-keys: a prefix that ignores the hash also
-          # ignores the toolchain, and macos-14 carries its own Swift in
-          # /usr/local/bin, which is exactly the tree a wrong restore hands
-          # back.
+          # Include the runner image so a toolchain change cannot restore old builds.
           key: >-
-            ${{ runner.os }}-${{ github.job }}-${{
+            ${{ runner.os }}-macos-15-${{ github.job }}-${{
             hashFiles('Package.resolved', 'Package.swift', '.swift-version',
             'Sources/**/*.swift', 'tests/**/*.swift',
             'benchmarks/**/*.swift') }}
-      # shortcut: v3's Swiftly installer crashes here, upgrade when it supports Swift 5.10.1 on macos-14.
+      # shortcut: retain the Swift 5.10.1 installer until setup-swift v3 is verified on this runner.
       - uses: swift-actions/setup-swift@7ca6abe6b3b0e8b5421b88be48feee39cbf52c6a # v2.4.0
         with:
           swift-version: "5.10.1"

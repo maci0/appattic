@@ -152,9 +152,9 @@ jobs:
     # rather than in every job that wanted it.
     needs: [gate]
     if: false  # optional; re-enable when AppAtticUI CI build is stable
-    # macos-14 is the arm64 image, so the runner is arm64 and every artifact
+    # macos-15 is the arm64 image, so the runner is arm64 and every artifact
     # this job names `-macos-arm64` is the architecture it actually builds.
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 60
     continue-on-error: true
     # Same as linux-appimage: this job publishes through action-gh-release, and
