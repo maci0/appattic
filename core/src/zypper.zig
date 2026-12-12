@@ -54,7 +54,7 @@ pub fn parseZypperListUpdates(text: []const u8, out: []ZypperOutdated) usize {
         const line = std.mem.trim(u8, raw, " \t\r");
         if (line.len == 0) continue;
         if (std.mem.startsWith(u8, line, "--")) continue;
-        if (std.mem.indexOfScalar(u8, line, '|') == null) continue;
+        if (std.mem.findScalar(u8, line, '|') == null) continue;
         var cols: [8][]const u8 = undefined;
         const ncol = splitPipeCols(line, &cols);
         if (ncol < 5) continue;
@@ -79,7 +79,7 @@ pub fn parseZypperUnneeded(text: []const u8, out: []ZypperOrphan) usize {
         const line = std.mem.trim(u8, raw, " \t\r");
         if (line.len == 0) continue;
         if (std.mem.startsWith(u8, line, "--")) continue;
-        if (std.mem.indexOfScalar(u8, line, '|') == null) continue;
+        if (std.mem.findScalar(u8, line, '|') == null) continue;
         var cols: [8][]const u8 = undefined;
         const ncol = splitPipeCols(line, &cols);
         if (ncol < 4) continue;
@@ -201,36 +201,36 @@ test "plugin_query present JSON comes from zypper packages --unneeded fixture" {
     try std.testing.expectEqual(@as(i32, 0), query_impl(1));
     const json = result_buf[0..result_nbytes];
     try std.testing.expect(jsonbuf.isValidJson(json));
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"plugin\":\"zypper\"") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "libfoo") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "1.2.3-1") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "libbar") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "zypper --non-interactive rm libfoo") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "if rpm -q libfoo; then zypper --non-interactive rm libfoo; fi") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "zypper dup") == null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "list-updates") == null);
+    try std.testing.expect(std.mem.find(u8, json, "\"plugin\":\"zypper\"") != null);
+    try std.testing.expect(std.mem.find(u8, json, "libfoo") != null);
+    try std.testing.expect(std.mem.find(u8, json, "1.2.3-1") != null);
+    try std.testing.expect(std.mem.find(u8, json, "libbar") != null);
+    try std.testing.expect(std.mem.find(u8, json, "zypper --non-interactive rm libfoo") != null);
+    try std.testing.expect(std.mem.find(u8, json, "if rpm -q libfoo; then zypper --non-interactive rm libfoo; fi") != null);
+    try std.testing.expect(std.mem.find(u8, json, "zypper dup") == null);
+    try std.testing.expect(std.mem.find(u8, json, "list-updates") == null);
 }
 
 test "plugin_query missing is empty findings" {
     try std.testing.expectEqual(@as(i32, 0), query_impl(0));
     const json = result_buf[0..result_nbytes];
     try std.testing.expect(jsonbuf.isValidJson(json));
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"findings\":[]") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "zypper missing") != null);
+    try std.testing.expect(std.mem.find(u8, json, "\"findings\":[]") != null);
+    try std.testing.expect(std.mem.find(u8, json, "zypper missing") != null);
 }
 
 test "plugin_query present JSON includes zypper list-updates outdated" {
     try std.testing.expectEqual(@as(i32, 0), query_impl(1));
     const json = result_buf[0..result_nbytes];
     try std.testing.expect(jsonbuf.isValidJson(json));
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"kind\":\"outdated\"") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"name\":\"git\"") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "2.43.0-1.1") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "2.45.1-1.1") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "zypper --non-interactive update git") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"updatable\":true") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "zypper dup") == null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "list-updates") == null);
+    try std.testing.expect(std.mem.find(u8, json, "\"kind\":\"outdated\"") != null);
+    try std.testing.expect(std.mem.find(u8, json, "\"name\":\"git\"") != null);
+    try std.testing.expect(std.mem.find(u8, json, "2.43.0-1.1") != null);
+    try std.testing.expect(std.mem.find(u8, json, "2.45.1-1.1") != null);
+    try std.testing.expect(std.mem.find(u8, json, "zypper --non-interactive update git") != null);
+    try std.testing.expect(std.mem.find(u8, json, "\"updatable\":true") != null);
+    try std.testing.expect(std.mem.find(u8, json, "zypper dup") == null);
+    try std.testing.expect(std.mem.find(u8, json, "list-updates") == null);
 }
 
 test "parseZypperListUpdates name current latest" {

@@ -147,25 +147,25 @@ test "plugin_query present JSON comes from composer global outdated fixture" {
     try std.testing.expectEqual(@as(i32, 0), query_impl(1));
     const json = result_buf[0..result_nbytes];
     try std.testing.expect(jsonbuf.isValidJson(json));
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"plugin\":\"composer\"") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"kind\":\"outdated\"") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "laravel/installer") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "5.8.0") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "5.10.0") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "phpunit/phpunit") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "composer global update laravel/installer") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"updatable\":false") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"script\":null") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "composer global remove") == null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "vendor/") == null);
+    try std.testing.expect(std.mem.find(u8, json, "\"plugin\":\"composer\"") != null);
+    try std.testing.expect(std.mem.find(u8, json, "\"kind\":\"outdated\"") != null);
+    try std.testing.expect(std.mem.find(u8, json, "laravel/installer") != null);
+    try std.testing.expect(std.mem.find(u8, json, "5.8.0") != null);
+    try std.testing.expect(std.mem.find(u8, json, "5.10.0") != null);
+    try std.testing.expect(std.mem.find(u8, json, "phpunit/phpunit") != null);
+    try std.testing.expect(std.mem.find(u8, json, "composer global update laravel/installer") != null);
+    try std.testing.expect(std.mem.find(u8, json, "\"updatable\":false") != null);
+    try std.testing.expect(std.mem.find(u8, json, "\"script\":null") != null);
+    try std.testing.expect(std.mem.find(u8, json, "composer global remove") == null);
+    try std.testing.expect(std.mem.find(u8, json, "vendor/") == null);
 }
 
 test "plugin_query missing is empty findings" {
     try std.testing.expectEqual(@as(i32, 0), query_impl(0));
     const json = result_buf[0..result_nbytes];
     try std.testing.expect(jsonbuf.isValidJson(json));
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"findings\":[]") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "composer missing") != null);
+    try std.testing.expect(std.mem.find(u8, json, "\"findings\":[]") != null);
+    try std.testing.expect(std.mem.find(u8, json, "composer missing") != null);
 }
 
 // `composer global outdated` rows are `name current ! latest description`,

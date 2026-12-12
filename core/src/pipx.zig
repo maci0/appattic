@@ -79,7 +79,7 @@ fn parsePipxText(text: []const u8, out: []PipxTool) usize {
         if (n == out.len) break;
         const line = std.mem.trim(u8, raw, " \t\r");
         const marker = "package ";
-        const start = std.mem.indexOf(u8, line, marker) orelse continue;
+        const start = std.mem.find(u8, line, marker) orelse continue;
         const rest = std.mem.trim(u8, line[start + marker.len ..], " \t");
         var it = std.mem.tokenizeAny(u8, rest, " \t");
         const name = it.next() orelse continue;
@@ -208,8 +208,8 @@ fn fuzzPipxList(_: void, smith: *std.testing.Smith) !void {
     try std.testing.expect(n <= tools.len);
     for (tools[0..n]) |tool| {
         try std.testing.expect(jsonbuf.isSafePkgName(tool.name));
-        try std.testing.expect(std.mem.indexOf(u8, text, tool.name) != null);
-        try std.testing.expect(tool.version.len == 0 or std.mem.indexOf(u8, text, tool.version) != null);
+        try std.testing.expect(std.mem.find(u8, text, tool.name) != null);
+        try std.testing.expect(tool.version.len == 0 or std.mem.find(u8, text, tool.version) != null);
     }
 }
 
@@ -217,18 +217,18 @@ test "plugin_query present JSON comes from pipx list fixture" {
     try std.testing.expectEqual(@as(i32, 0), query_impl(1));
     const json = result_buf[0..result_nbytes];
     try std.testing.expect(jsonbuf.isValidJson(json));
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"plugin\":\"pipx\"") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "httpie") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "3.2.2") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "pipx uninstall httpie") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "if pipx list | grep -qF -- 'package httpie '; then pipx uninstall httpie; fi") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "pip install") == null);
+    try std.testing.expect(std.mem.find(u8, json, "\"plugin\":\"pipx\"") != null);
+    try std.testing.expect(std.mem.find(u8, json, "httpie") != null);
+    try std.testing.expect(std.mem.find(u8, json, "3.2.2") != null);
+    try std.testing.expect(std.mem.find(u8, json, "pipx uninstall httpie") != null);
+    try std.testing.expect(std.mem.find(u8, json, "if pipx list | grep -qF -- 'package httpie '; then pipx uninstall httpie; fi") != null);
+    try std.testing.expect(std.mem.find(u8, json, "pip install") == null);
 }
 
 test "plugin_query missing is empty findings" {
     try std.testing.expectEqual(@as(i32, 0), query_impl(0));
     const json = result_buf[0..result_nbytes];
     try std.testing.expect(jsonbuf.isValidJson(json));
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"findings\":[]") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "pipx missing") != null);
+    try std.testing.expect(std.mem.find(u8, json, "\"findings\":[]") != null);
+    try std.testing.expect(std.mem.find(u8, json, "pipx missing") != null);
 }

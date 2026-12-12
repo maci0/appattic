@@ -197,7 +197,7 @@ test "a name is built from exactly the ident bytes" {
     var c: usize = 1;
     while (c < 0x80) : (c += 1) {
         const b: u8 = @intCast(c);
-        const expected = std.mem.indexOfScalar(u8, want, b) != null;
+        const expected = std.mem.findScalar(u8, want, b) != null;
         try std.testing.expectEqual(expected, isIdentByte(b));
     }
     try std.testing.expect(!isIdentByte(0x00));
@@ -500,7 +500,7 @@ test "writeRmCommand is a valid JSON string field on its own" {
     try std.testing.expect(isValidJson(got));
     // The comma is the field's own, and the shell-quoted path stays inside one
     // JSON string.
-    try std.testing.expect(std.mem.indexOf(u8, got, ",\"command\":\"rm -f '/home/user/a b'\"") != null);
+    try std.testing.expect(std.mem.find(u8, got, ",\"command\":\"rm -f '/home/user/a b'\"") != null);
 
     // A path holding `'` comes back from shQuote as `'\''`; the backslash is
     // doubled, so the value stays one JSON string the host can parse back.
@@ -512,7 +512,7 @@ test "writeRmCommand is a valid JSON string field on its own" {
     w2.raw("}");
     const got2 = w2.slice() orelse return error.Overflow;
     try std.testing.expect(isValidJson(got2));
-    try std.testing.expect(std.mem.indexOf(u8, got2, ",\"command\":\"rm '/home/user/it'\\\\''s'\"") != null);
+    try std.testing.expect(std.mem.find(u8, got2, ",\"command\":\"rm '/home/user/it'\\\\''s'\"") != null);
 }
 
 test "writeGlobal JSON-escapes the guard it is handed whole" {
@@ -524,7 +524,7 @@ test "writeGlobal JSON-escapes the guard it is handed whole" {
     writeGlobal(&w, "it's", "", cmd, "npm");
     const got = w.slice() orelse return error.Overflow;
     try std.testing.expect(isValidJson(got));
-    try std.testing.expect(std.mem.indexOf(u8, got, "\\'") != null);
+    try std.testing.expect(std.mem.find(u8, got, "\\'") != null);
 }
 
 test "writeOutdated JSON-escapes command and shell-quotes the name" {
@@ -532,17 +532,17 @@ test "writeOutdated JSON-escapes command and shell-quotes the name" {
     var w = W{ .buf = &buf };
     writeOutdated(&w, "a\"b", "1", "2", "apt", "apt install ", true);
     const got = w.slice() orelse return error.Overflow;
-    try std.testing.expect(std.mem.indexOf(u8, got, "a\\\"b") != null);
-    try std.testing.expect(std.mem.indexOf(u8, got, "\"command\":\"apt install 'a\\\"b'\"") != null);
-    try std.testing.expect(std.mem.indexOf(u8, got, "\"updatable\":true") != null);
+    try std.testing.expect(std.mem.find(u8, got, "a\\\"b") != null);
+    try std.testing.expect(std.mem.find(u8, got, "\"command\":\"apt install 'a\\\"b'\"") != null);
+    try std.testing.expect(std.mem.find(u8, got, "\"updatable\":true") != null);
 
     var buf2: [256]u8 = undefined;
     var w2 = W{ .buf = &buf2 };
     writeOutdated(&w2, "typescript", "5.4.5", "5.5.0", "npm", "", false);
     const got2 = w2.slice() orelse return error.Overflow;
-    try std.testing.expect(std.mem.indexOf(u8, got2, "\"command\":null") != null);
-    try std.testing.expect(std.mem.indexOf(u8, got2, "\"updatable\":false") != null);
-    try std.testing.expect(std.mem.indexOf(u8, got2, "\"command\":\"typescript\"") == null);
+    try std.testing.expect(std.mem.find(u8, got2, "\"command\":null") != null);
+    try std.testing.expect(std.mem.find(u8, got2, "\"updatable\":false") != null);
+    try std.testing.expect(std.mem.find(u8, got2, "\"command\":\"typescript\"") == null);
 }
 
 test "shQuote keeps an injected command inside one argv entry" {
@@ -564,7 +564,7 @@ test "writeOutdated quotes a name that would otherwise split the command" {
     var w = W{ .buf = &buf };
     writeOutdated(&w, "x'; reboot; '", "1", "2", "apt", "apt install ", true);
     const got = w.slice() orelse return error.Overflow;
-    try std.testing.expect(std.mem.indexOf(u8, got, "apt install 'x'\\\\''; reboot; '\\\\'''") != null);
+    try std.testing.expect(std.mem.find(u8, got, "apt install 'x'\\\\''; reboot; '\\\\'''") != null);
 }
 
 test "isSafeIdent rejects empty and shell metacharacters" {

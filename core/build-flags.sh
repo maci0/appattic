@@ -57,7 +57,7 @@ cc_strict_warnings=(-Werror -Wformat=2 -Wformat-security -Wshadow
 # Every WASM module is emitted with these, plus -femit-bin naming the artifact.
 # shellcheck disable=SC2034  # read by the scripts that source this file
 zig_build_flags=(-target wasm32-freestanding -fno-entry -rdynamic
-    -OReleaseSmall -fstrip)
+    -Osmall -fstrip)
 
 # Stamp the named files to SOURCE_DATE_EPOCH. The precompiled image beside a
 # WASM module is bound to it by a `.cwasm.stamp` holding that module's size and

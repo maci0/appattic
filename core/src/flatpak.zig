@@ -93,10 +93,10 @@ pub fn parseFlatpakUnused(text: []const u8, out: []FlatpakUnused) usize {
         var branch: []const u8 = "";
         if (isNumberedPrefix(first)) {
             const idtok = it.next() orelse continue;
-            if (std.mem.indexOfScalar(u8, idtok, '/') != null) {
+            if (std.mem.findScalar(u8, idtok, '/') != null) {
                 if (!splitRef(idtok, &name, &branch)) continue;
             } else {
-                if (!jsonbuf.isSafeCmdIdent(idtok) or std.mem.indexOfScalar(u8, idtok, '.') == null) continue;
+                if (!jsonbuf.isSafeCmdIdent(idtok) or std.mem.findScalar(u8, idtok, '.') == null) continue;
                 name = idtok;
             }
             while (it.next()) |tok| {
@@ -108,7 +108,7 @@ pub fn parseFlatpakUnused(text: []const u8, out: []FlatpakUnused) usize {
                     break;
                 }
             }
-        } else if (std.mem.indexOfScalar(u8, first, '/') != null) {
+        } else if (std.mem.findScalar(u8, first, '/') != null) {
             if (!splitRef(first, &name, &branch)) continue;
         } else {
             continue;
@@ -141,7 +141,7 @@ fn parseFlatpakAppRows(text: []const u8, out: []FlatpakRow) usize {
         if (line.len == 0) continue;
         var name: []const u8 = "";
         var version: []const u8 = "";
-        if (std.mem.indexOfScalar(u8, line, '\t') != null) {
+        if (std.mem.findScalar(u8, line, '\t') != null) {
             var it = std.mem.splitScalar(u8, line, '\t');
             name = std.mem.trim(u8, it.next() orelse "", " ");
             version = std.mem.trim(u8, it.next() orelse "", " ");
@@ -323,21 +323,21 @@ test "plugin_query present JSON comes from unused fixture" {
     try std.testing.expectEqual(@as(i32, 0), query_impl(1));
     const json = result_buf[0..result_nbytes];
     try std.testing.expect(jsonbuf.isValidJson(json));
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"plugin\":\"flatpak\"") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "unused-runtime") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "org.freedesktop.Platform.GL.default") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "23.08") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "flatpak uninstall -y org.freedesktop.Platform.GL.default//23.08") != null);
+    try std.testing.expect(std.mem.find(u8, json, "\"plugin\":\"flatpak\"") != null);
+    try std.testing.expect(std.mem.find(u8, json, "unused-runtime") != null);
+    try std.testing.expect(std.mem.find(u8, json, "org.freedesktop.Platform.GL.default") != null);
+    try std.testing.expect(std.mem.find(u8, json, "23.08") != null);
+    try std.testing.expect(std.mem.find(u8, json, "flatpak uninstall -y org.freedesktop.Platform.GL.default//23.08") != null);
     // A rerun of the emitted script must skip a runtime an earlier run removed
     // instead of exiting nonzero and stopping `set -e` at that line.
-    try std.testing.expect(std.mem.indexOf(u8, json, "if flatpak info org.freedesktop.Platform.GL.default//23.08 >/dev/null 2>&1; then flatpak uninstall -y org.freedesktop.Platform.GL.default//23.08; fi") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "flatpak remote-ls") == null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "org.mozilla.firefox") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"kind\":\"outdated\"") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "flatpak update -y org.mozilla.firefox") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"current_version\":\"128.0\"") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"latest_version\":\"130.0\"") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "rm /usr/bin/flatpak") == null);
+    try std.testing.expect(std.mem.find(u8, json, "if flatpak info org.freedesktop.Platform.GL.default//23.08 >/dev/null 2>&1; then flatpak uninstall -y org.freedesktop.Platform.GL.default//23.08; fi") != null);
+    try std.testing.expect(std.mem.find(u8, json, "flatpak remote-ls") == null);
+    try std.testing.expect(std.mem.find(u8, json, "org.mozilla.firefox") != null);
+    try std.testing.expect(std.mem.find(u8, json, "\"kind\":\"outdated\"") != null);
+    try std.testing.expect(std.mem.find(u8, json, "flatpak update -y org.mozilla.firefox") != null);
+    try std.testing.expect(std.mem.find(u8, json, "\"current_version\":\"128.0\"") != null);
+    try std.testing.expect(std.mem.find(u8, json, "\"latest_version\":\"130.0\"") != null);
+    try std.testing.expect(std.mem.find(u8, json, "rm /usr/bin/flatpak") == null);
 }
 
 test "parseFlatpakUpdates joins current from list" {
@@ -357,8 +357,8 @@ test "plugin_query missing is empty findings" {
     try std.testing.expectEqual(@as(i32, 0), query_impl(0));
     const json = result_buf[0..result_nbytes];
     try std.testing.expect(jsonbuf.isValidJson(json));
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"findings\":[]") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "flatpak missing") != null);
+    try std.testing.expect(std.mem.find(u8, json, "\"findings\":[]") != null);
+    try std.testing.expect(std.mem.find(u8, json, "flatpak missing") != null);
 }
 
 // Seeds are `flatpak uninstall --dry-run` rows (numbered runtimes, `app/branch`

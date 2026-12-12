@@ -6,7 +6,7 @@ Design, the **Host load list**, the per-manager **Inventory**, and the **Backlog
 
 ## Build and test
 
-Needs exactly Zig 0.17.0 (`.zig-version`) and, to run the host, the Wasmtime C API. On Linux, use `scripts/linux-deps.sh --install-zig --install-wasmtime`. On macOS, `brew install wasmtime` supplies the C API; install the pinned Zig release separately if Homebrew's Zig version does not match. The build rejects other Zig versions.
+Needs exactly Zig 0.17.1 (`.zig-version`) and, to run the host, the Wasmtime C API. On Linux, use `scripts/linux-deps.sh --install-zig --install-wasmtime`. On macOS, `brew install wasmtime` supplies the C API; install the pinned Zig release separately if Homebrew's Zig version does not match. The build rejects other Zig versions.
 
 ```bash
 ./core/build.sh                               # every module, into core/out/

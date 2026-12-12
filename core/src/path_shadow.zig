@@ -162,7 +162,7 @@ const NameIndex = struct {
 
     fn lineAt(listing: []const u8, off: u32) []const u8 {
         const rest = listing[off..];
-        const raw = if (std.mem.indexOfScalar(u8, rest, '\n')) |e| rest[0..e] else rest;
+        const raw = if (std.mem.findScalar(u8, rest, '\n')) |e| rest[0..e] else rest;
         return std.mem.trim(u8, raw, " \t\r");
     }
 
@@ -340,7 +340,7 @@ pub fn findShadows(
     out: []ShadowFinding,
     path_store: []u8,
 ) usize {
-    if (comptime builtin.cpu.arch == .wasm32) {
+    if (comptime builtin.target.cpu.arch == .wasm32) {
         return findShadowsExec(overlayDirs, packageDirs, out, path_store);
     }
     return findShadowsNative(overlayDirs, packageDirs, out, path_store);
@@ -644,7 +644,7 @@ test "findShadows reaches a later root after a long run of non-shadowing files" 
         const head = try std.fmt.bufPrint(long_name[0..16], "tool-{d}-", .{i});
         @memset(long_name[head.len..], 'x');
         const name = long_name[0 .. head.len + 160];
-        const sub = try std.fs.path.join(std.testing.allocator, &.{ "overlay-a", name });
+        const sub = try Dir.path.join(std.testing.allocator, &.{ "overlay-a", name });
         defer std.testing.allocator.free(sub);
         try tmp.dir.writeFile(io, .{ .sub_path = sub, .data = "a" });
     }
@@ -699,9 +699,9 @@ test "plugin_query present JSON includes shadow finding" {
     try std.testing.expectEqual(@as(i32, 0), query_impl(1));
     const json = result_buf[0..result_nbytes];
     try std.testing.expect(jsonbuf.isValidJson(json));
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"plugin\":\"path-shadow\"") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"findings\":") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"dialog\":") != null);
+    try std.testing.expect(std.mem.find(u8, json, "\"plugin\":\"path-shadow\"") != null);
+    try std.testing.expect(std.mem.find(u8, json, "\"findings\":") != null);
+    try std.testing.expect(std.mem.find(u8, json, "\"dialog\":") != null);
 }
 
 test "a rendered shadow finding is one parseable row" {
@@ -717,14 +717,14 @@ test "a rendered shadow finding is one parseable row" {
     try std.testing.expect(renderShadows(&hits));
     const json = result_buf[0..result_nbytes];
     try std.testing.expect(jsonbuf.isValidJson(json));
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"command\":\"rm -f /home/user/.local/bin/python3\"") != null);
+    try std.testing.expect(std.mem.find(u8, json, "\"command\":\"rm -f /home/user/.local/bin/python3\"") != null);
 }
 
 test "plugin_query missing is empty findings" {
     try std.testing.expectEqual(@as(i32, 0), query_impl(0));
     const json = result_buf[0..result_nbytes];
     try std.testing.expect(jsonbuf.isValidJson(json));
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"findings\":[]") != null);
+    try std.testing.expect(std.mem.find(u8, json, "\"findings\":[]") != null);
 }
 
 test "a note from one run does not reach the next" {
@@ -732,7 +732,7 @@ test "a note from one run does not reach the next" {
     try std.testing.expectEqual(@as(i32, 0), query_impl(1));
     const json = result_buf[0..result_nbytes];
     try std.testing.expect(jsonbuf.isValidJson(json));
-    try std.testing.expect(std.mem.indexOf(u8, json, "did not answer") == null);
+    try std.testing.expect(std.mem.find(u8, json, "did not answer") == null);
 }
 
 // ---------------------------------------------------------------------------
@@ -912,9 +912,9 @@ fn fuzzFindShadows(_: void, smith: *std.testing.Smith) !void {
         if (name.len == 0 or name.len > fuzz_name_max) continue;
         // The same name under both roots with different contents, so it is a
         // shadow rather than a symlink to the packaged file.
-        const overlay_sub = try std.fs.path.join(std.testing.allocator, &.{ "overlay", name });
+        const overlay_sub = try Dir.path.join(std.testing.allocator, &.{ "overlay", name });
         defer std.testing.allocator.free(overlay_sub);
-        const pkg_sub = try std.fs.path.join(std.testing.allocator, &.{ "usr/bin", name });
+        const pkg_sub = try Dir.path.join(std.testing.allocator, &.{ "usr/bin", name });
         defer std.testing.allocator.free(pkg_sub);
         tmp.dir.writeFile(io, .{ .sub_path = overlay_sub, .data = "overlay" }) catch continue;
         tmp.dir.writeFile(io, .{ .sub_path = pkg_sub, .data = "packaged" }) catch continue;
@@ -928,9 +928,9 @@ fn fuzzFindShadows(_: void, smith: *std.testing.Smith) !void {
     // absolute, because a relative one would resolve against the link's own
     // directory and dangle instead of naming the packaged file.
     {
-        const link_sub = try std.fs.path.join(std.testing.allocator, &.{ "overlay", "linked-shadow" });
+        const link_sub = try Dir.path.join(std.testing.allocator, &.{ "overlay", "linked-shadow" });
         defer std.testing.allocator.free(link_sub);
-        const target_sub = try std.fs.path.join(std.testing.allocator, &.{ "usr/bin", "linked-shadow" });
+        const target_sub = try Dir.path.join(std.testing.allocator, &.{ "usr/bin", "linked-shadow" });
         defer std.testing.allocator.free(target_sub);
         tmp.dir.writeFile(io, .{ .sub_path = target_sub, .data = "packaged" }) catch {};
         var tp: [512]u8 = undefined;
@@ -960,7 +960,7 @@ fn fuzzFindShadows(_: void, smith: *std.testing.Smith) !void {
         try std.testing.expect(jsonbuf.isSafeIdent(hit.name));
         try std.testing.expect(hit.name.len != 0);
         try std.testing.expect(hit.name[0] != '.');
-        try std.testing.expect(std.mem.indexOfScalar(u8, hit.name, '/') == null);
+        try std.testing.expect(std.mem.findScalar(u8, hit.name, '/') == null);
         // Copies in the caller's store, so no pointer into a directory reader
         // or into a buffer this round reuses.
         try std.testing.expect(fuzzsupport.sliceInside(&paths, hit.name));
@@ -995,13 +995,13 @@ fn fuzzFindShadows(_: void, smith: *std.testing.Smith) !void {
             // Every row reaches both the reported command and the script, so a
             // row the writer dropped is a file the user confirmed and no
             // command names.
-            try std.testing.expect(std.mem.indexOf(u8, json, "\"shadows\":\"") != null);
+            try std.testing.expect(std.mem.find(u8, json, "\"shadows\":\"") != null);
             // The path appears in the script, shell-quoted, and nowhere raw:
             // a raw path in a row carrying a space would split the `rm`.
             var qs: [1024]u8 = undefined;
             const sq = jsonbuf.shQuote(&qs, hit.path) orelse return error.Overflow;
             if (!std.mem.eql(u8, sq, hit.path)) {
-                try std.testing.expect(std.mem.indexOf(u8, json, sq) != null);
+                try std.testing.expect(std.mem.find(u8, json, sq) != null);
             }
         }
     }

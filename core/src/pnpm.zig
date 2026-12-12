@@ -103,19 +103,19 @@ test "plugin_query present JSON comes from pnpm ls -g fixture" {
     try std.testing.expectEqual(@as(i32, 0), query_impl(1));
     const json = result_buf[0..result_nbytes];
     try std.testing.expect(jsonbuf.isValidJson(json));
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"plugin\":\"pnpm\"") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "nx") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "19.0.0") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "pnpm remove -g nx") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "if pnpm ls -g --depth=0 | grep -qF -- nx@; then pnpm remove -g nx; fi") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "pnpm add") == null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "package.json") == null);
+    try std.testing.expect(std.mem.find(u8, json, "\"plugin\":\"pnpm\"") != null);
+    try std.testing.expect(std.mem.find(u8, json, "nx") != null);
+    try std.testing.expect(std.mem.find(u8, json, "19.0.0") != null);
+    try std.testing.expect(std.mem.find(u8, json, "pnpm remove -g nx") != null);
+    try std.testing.expect(std.mem.find(u8, json, "if pnpm ls -g --depth=0 | grep -qF -- nx@; then pnpm remove -g nx; fi") != null);
+    try std.testing.expect(std.mem.find(u8, json, "pnpm add") == null);
+    try std.testing.expect(std.mem.find(u8, json, "package.json") == null);
 }
 
 test "plugin_query missing is empty findings" {
     try std.testing.expectEqual(@as(i32, 0), query_impl(0));
     const json = result_buf[0..result_nbytes];
     try std.testing.expect(jsonbuf.isValidJson(json));
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"findings\":[]") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "pnpm missing") != null);
+    try std.testing.expect(std.mem.find(u8, json, "\"findings\":[]") != null);
+    try std.testing.expect(std.mem.find(u8, json, "pnpm missing") != null);
 }

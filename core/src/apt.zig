@@ -104,7 +104,7 @@ pub fn parsePpaSources(text: []u8, out: []PpaSource) usize {
         const line = std.mem.trim(u8, raw[0..path_store.unescapeLsB(raw)], " \t\r");
         if (line.len == 0) continue;
         const name = blk: {
-            if (std.mem.lastIndexOfScalar(u8, line, '/')) |i| break :blk line[i + 1 ..];
+            if (std.mem.findScalarLast(u8, line, '/')) |i| break :blk line[i + 1 ..];
             break :blk line;
         };
         if (!isPpaFile(name)) continue;
@@ -124,7 +124,7 @@ pub fn parseAptUpgradable(text: []const u8, out: []AptOutdated) usize {
         if (n == out.len) break;
         const line = std.mem.trim(u8, raw, " \t\r");
         if (line.len == 0) continue;
-        const m = std.mem.indexOf(u8, line, marker) orelse continue;
+        const m = std.mem.find(u8, line, marker) orelse continue;
         var current = std.mem.trim(u8, line[m + marker.len ..], " \t");
         if (current.len > 0 and current[current.len - 1] == ']') {
             current = std.mem.trim(u8, current[0 .. current.len - 1], " \t");
@@ -132,7 +132,7 @@ pub fn parseAptUpgradable(text: []const u8, out: []AptOutdated) usize {
         if (current.len == 0) continue;
         var it = std.mem.tokenizeAny(u8, line, " \t");
         const first = it.next() orelse continue;
-        const slash = std.mem.indexOfScalar(u8, first, '/') orelse continue;
+        const slash = std.mem.findScalar(u8, first, '/') orelse continue;
         const name = first[0..slash];
         if (!jsonbuf.isSafeCmdIdent(name)) continue;
         const latest = it.next() orelse continue;
@@ -321,38 +321,38 @@ test "plugin_query present JSON comes from apt-get -s autoremove fixture" {
     try std.testing.expectEqual(@as(i32, 0), query_impl(1));
     const json = result_buf[0..result_nbytes];
     try std.testing.expect(jsonbuf.isValidJson(json));
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"plugin\":\"apt\"") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "libfoo0") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "1.2.3") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "libbar1") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "apt-get purge -y libfoo0") != null);
+    try std.testing.expect(std.mem.find(u8, json, "\"plugin\":\"apt\"") != null);
+    try std.testing.expect(std.mem.find(u8, json, "libfoo0") != null);
+    try std.testing.expect(std.mem.find(u8, json, "1.2.3") != null);
+    try std.testing.expect(std.mem.find(u8, json, "libbar1") != null);
+    try std.testing.expect(std.mem.find(u8, json, "apt-get purge -y libfoo0") != null);
     // `set -e` stops the script at the first nonzero line, so a rerun that
     // already purged the package would never reach the ones after it.
-    try std.testing.expect(std.mem.indexOf(u8, json, "if dpkg -s libfoo0; then apt-get purge -y libfoo0; fi") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "apt-get upgrade") == null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "dist-upgrade") == null);
+    try std.testing.expect(std.mem.find(u8, json, "if dpkg -s libfoo0; then apt-get purge -y libfoo0; fi") != null);
+    try std.testing.expect(std.mem.find(u8, json, "apt-get upgrade") == null);
+    try std.testing.expect(std.mem.find(u8, json, "dist-upgrade") == null);
 }
 
 test "plugin_query missing is empty findings" {
     try std.testing.expectEqual(@as(i32, 0), query_impl(0));
     const json = result_buf[0..result_nbytes];
     try std.testing.expect(jsonbuf.isValidJson(json));
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"findings\":[]") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "apt missing") != null);
+    try std.testing.expect(std.mem.find(u8, json, "\"findings\":[]") != null);
+    try std.testing.expect(std.mem.find(u8, json, "apt missing") != null);
 }
 
 test "plugin_query present JSON includes apt list --upgradable outdated" {
     try std.testing.expectEqual(@as(i32, 0), query_impl(1));
     const json = result_buf[0..result_nbytes];
     try std.testing.expect(jsonbuf.isValidJson(json));
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"kind\":\"outdated\"") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"name\":\"git\"") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "1:2.39.2-1.1") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "1:2.39.5-0+deb12u2") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "apt-get -y install --only-upgrade git") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"updatable\":true") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "apt-get upgrade") == null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "dist-upgrade") == null);
+    try std.testing.expect(std.mem.find(u8, json, "\"kind\":\"outdated\"") != null);
+    try std.testing.expect(std.mem.find(u8, json, "\"name\":\"git\"") != null);
+    try std.testing.expect(std.mem.find(u8, json, "1:2.39.2-1.1") != null);
+    try std.testing.expect(std.mem.find(u8, json, "1:2.39.5-0+deb12u2") != null);
+    try std.testing.expect(std.mem.find(u8, json, "apt-get -y install --only-upgrade git") != null);
+    try std.testing.expect(std.mem.find(u8, json, "\"updatable\":true") != null);
+    try std.testing.expect(std.mem.find(u8, json, "apt-get upgrade") == null);
+    try std.testing.expect(std.mem.find(u8, json, "dist-upgrade") == null);
 }
 
 test "parseAptUpgradable name current latest" {
@@ -434,11 +434,11 @@ test "plugin_query present JSON includes dpkg rc and ppa source" {
     try std.testing.expectEqual(@as(i32, 0), query_impl(1));
     const json = result_buf[0..result_nbytes];
     try std.testing.expect(jsonbuf.isValidJson(json));
-    try std.testing.expect(std.mem.indexOf(u8, json, "oldpkg") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"manager\":\"dpkg\"") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "deadsnakes-ubuntu-ppa-noble.list") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"kind\":\"ppa\"") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "rm /etc/apt") == null);
+    try std.testing.expect(std.mem.find(u8, json, "oldpkg") != null);
+    try std.testing.expect(std.mem.find(u8, json, "\"manager\":\"dpkg\"") != null);
+    try std.testing.expect(std.mem.find(u8, json, "deadsnakes-ubuntu-ppa-noble.list") != null);
+    try std.testing.expect(std.mem.find(u8, json, "\"kind\":\"ppa\"") != null);
+    try std.testing.expect(std.mem.find(u8, json, "rm /etc/apt") == null);
 }
 
 // Seeds are real `apt` output: `dpkg -l` rc rows, an autoremove dry run, an
@@ -534,7 +534,7 @@ fn fuzzAptListings(_: void, smith: *std.testing.Smith) !void {
         try std.testing.expect(sliceInside(text, o.latest));
         // A row is only reported when the marker parsed to a version, and
         // neither field may have kept the `[upgradable from: ...]` framing.
-        try std.testing.expect(std.mem.indexOfScalar(u8, o.current, '[') == null);
+        try std.testing.expect(std.mem.findScalar(u8, o.current, '[') == null);
         try std.testing.expect(o.current[o.current.len - 1] != ']');
     }
 

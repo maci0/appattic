@@ -8,7 +8,7 @@ What AppAttic does and how to use it: [README.md](README.md). Architecture: [`co
 bash scripts/linux-deps.sh   # preflight, on Linux or macOS
 ```
 
-The preflight reports each dependency as `present` or `missing` against the pins (Swift 5.10.1 in `.swift-version`, Zig 0.17.0 in `.zig-version`), with an install hint after each `missing` line. A tool it reports present is not why a gate fails; the ones it names are the remaining setup. Each `--install-*` flag installs the tool its `missing` line names:
+The preflight reports each dependency as `present` or `missing` against the pins (Swift 5.10.1 in `.swift-version`, Zig 0.17.1 in `.zig-version`), with an install hint after each `missing` line. A tool it reports present is not why a gate fails; the ones it names are the remaining setup. Each `--install-*` flag installs the tool its `missing` line names:
 
 ```bash
 ./scripts/linux-deps.sh --install              # Qt 6 headers, cmake, ninja, pkg-config, clang (root)

@@ -40,12 +40,12 @@ pub fn parseAurQua(text: []const u8, out: []AurOutdated) usize {
         const line = std.mem.trim(u8, raw, " \t\r");
         if (line.len == 0) continue;
         if (std.mem.startsWith(u8, line, "error:") or std.mem.startsWith(u8, line, "warning:")) continue;
-        const arrow = std.mem.indexOf(u8, line, " -> ") orelse continue;
-        var left = std.mem.tokenizeAny(u8, line[0..arrow], " \t");
+        const before, const after = std.mem.cut(u8, line, " -> ") orelse continue;
+        var left = std.mem.tokenizeAny(u8, before, " \t");
         const name = left.next() orelse continue;
         const current = left.next() orelse continue;
         if (!jsonbuf.isSafeCmdIdent(name)) continue;
-        var right = std.mem.tokenizeAny(u8, line[arrow + 4 ..], " \t");
+        var right = std.mem.tokenizeAny(u8, after, " \t");
         const latest = right.next() orelse continue;
         out[n] = .{ .name = name, .current = current, .latest = latest };
         n += 1;
@@ -54,8 +54,8 @@ pub fn parseAurQua(text: []const u8, out: []AurOutdated) usize {
 }
 
 fn helperFromCmd(cmd: []const u8) []const u8 {
-    if (std.mem.startsWith(u8, cmd, "yay") or std.mem.indexOf(u8, cmd, "/yay ") != null) return "yay";
-    if (std.mem.startsWith(u8, cmd, "pikaur") or std.mem.indexOf(u8, cmd, "/pikaur ") != null) return "pikaur";
+    if (std.mem.startsWith(u8, cmd, "yay") or std.mem.find(u8, cmd, "/yay ") != null) return "yay";
+    if (std.mem.startsWith(u8, cmd, "pikaur") or std.mem.find(u8, cmd, "/pikaur ") != null) return "pikaur";
     return "paru";
 }
 
@@ -132,27 +132,27 @@ test "plugin_query present JSON includes AUR outdated from paru -Qua fixture" {
     try std.testing.expectEqual(@as(i32, 0), query_impl(1));
     const json = result_buf[0..result_nbytes];
     try std.testing.expect(jsonbuf.isValidJson(json));
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"plugin\":\"aur\"") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"kind\":\"outdated\"") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "coreutils") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "paru --noconfirm -S coreutils") != null);
+    try std.testing.expect(std.mem.find(u8, json, "\"plugin\":\"aur\"") != null);
+    try std.testing.expect(std.mem.find(u8, json, "\"kind\":\"outdated\"") != null);
+    try std.testing.expect(std.mem.find(u8, json, "coreutils") != null);
+    try std.testing.expect(std.mem.find(u8, json, "paru --noconfirm -S coreutils") != null);
     // Guarded on the version the scan saw, so a script that runs twice does
     // not reinstall the package.
-    try std.testing.expect(std.mem.indexOf(
+    try std.testing.expect(std.mem.find(
         u8,
         json,
         "if paru -Qu coreutils >/dev/null 2>&1; then paru --noconfirm -S coreutils; fi",
     ) != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"updatable\":true") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "-Syu") == null);
+    try std.testing.expect(std.mem.find(u8, json, "\"updatable\":true") != null);
+    try std.testing.expect(std.mem.find(u8, json, "-Syu") == null);
 }
 
 test "plugin_query missing is empty findings" {
     try std.testing.expectEqual(@as(i32, 0), query_impl(0));
     const json = result_buf[0..result_nbytes];
     try std.testing.expect(jsonbuf.isValidJson(json));
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"findings\":[]") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "aur helper missing") != null);
+    try std.testing.expect(std.mem.find(u8, json, "\"findings\":[]") != null);
+    try std.testing.expect(std.mem.find(u8, json, "aur helper missing") != null);
 }
 
 test "helperFromCmd" {

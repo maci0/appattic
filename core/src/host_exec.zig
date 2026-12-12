@@ -120,16 +120,16 @@ const ls_user_home_bin_fixture =
 
 fn testFixtureOk(cmd: []const u8) bool {
     if (!std.mem.startsWith(u8, cmd, "test ")) return false;
-    const slash = std.mem.lastIndexOfScalar(u8, cmd, '/') orelse return false;
+    const slash = std.mem.findScalarLast(u8, cmd, '/') orelse return false;
     const path = cmd[slash..];
-    const want_h = std.mem.indexOf(u8, cmd, "-h") != null or std.mem.indexOf(u8, cmd, "-L") != null;
-    const want_e = std.mem.indexOf(u8, cmd, "-e") != null;
-    const want_f = std.mem.indexOf(u8, cmd, "-f") != null;
-    const is_gone = std.mem.indexOf(u8, path, "gone-app") != null;
-    const is_link = std.mem.indexOf(u8, path, "herdr-link") != null;
-    const is_regular = std.mem.indexOf(u8, path, "dconf") != null or
-        (std.mem.indexOf(u8, path, "herdr") != null and std.mem.indexOf(u8, path, "herdr-link") == null) or
-        std.mem.indexOf(u8, path, "python3") != null;
+    const want_h = std.mem.find(u8, cmd, "-h") != null or std.mem.find(u8, cmd, "-L") != null;
+    const want_e = std.mem.find(u8, cmd, "-e") != null;
+    const want_f = std.mem.find(u8, cmd, "-f") != null;
+    const is_gone = std.mem.find(u8, path, "gone-app") != null;
+    const is_link = std.mem.find(u8, path, "herdr-link") != null;
+    const is_regular = std.mem.find(u8, path, "dconf") != null or
+        (std.mem.find(u8, path, "herdr") != null and std.mem.find(u8, path, "herdr-link") == null) or
+        std.mem.find(u8, path, "python3") != null;
     if (want_f) return is_regular;
     if (want_h) return is_gone or is_link;
     if (want_e) return is_link;
@@ -294,93 +294,93 @@ fn isDockerish(cmd: []const u8) bool {
 
 fn fixtureFor(cmd: []const u8) ?[]const u8 {
     if (isDockerish(cmd)) {
-        if (std.mem.indexOf(u8, cmd, "volume") != null) return docker_volume_fixture;
-        if (std.mem.indexOf(u8, cmd, "images") != null) return docker_images_fixture;
-        if (std.mem.indexOf(u8, cmd, " ps") != null) return docker_ps_fixture;
+        if (std.mem.find(u8, cmd, "volume") != null) return docker_volume_fixture;
+        if (std.mem.find(u8, cmd, "images") != null) return docker_images_fixture;
+        if (std.mem.find(u8, cmd, " ps") != null) return docker_ps_fixture;
         return null;
     }
-    if (std.mem.indexOf(u8, cmd, "--upgradable") != null) return apt_upgradable_fixture;
-    if (std.mem.indexOf(u8, cmd, "autoremove") != null) return apt_fixture;
-    if (std.mem.startsWith(u8, cmd, "dpkg ") or std.mem.indexOf(u8, cmd, "/dpkg ") != null) {
+    if (std.mem.find(u8, cmd, "--upgradable") != null) return apt_upgradable_fixture;
+    if (std.mem.find(u8, cmd, "autoremove") != null) return apt_fixture;
+    if (std.mem.startsWith(u8, cmd, "dpkg ") or std.mem.find(u8, cmd, "/dpkg ") != null) {
         return dpkg_list_fixture;
     }
     if (std.mem.startsWith(u8, cmd, "paru") or std.mem.startsWith(u8, cmd, "yay") or
-        std.mem.startsWith(u8, cmd, "pikaur") or std.mem.indexOf(u8, cmd, "/paru ") != null or
-        std.mem.indexOf(u8, cmd, "/yay ") != null or std.mem.indexOf(u8, cmd, "/pikaur ") != null)
+        std.mem.startsWith(u8, cmd, "pikaur") or std.mem.find(u8, cmd, "/paru ") != null or
+        std.mem.find(u8, cmd, "/yay ") != null or std.mem.find(u8, cmd, "/pikaur ") != null)
     {
         return pacman_outdated_fixture;
     }
-    if (std.mem.indexOf(u8, cmd, "pacman") != null) {
-        if (std.mem.indexOf(u8, cmd, "-Qu") != null) return pacman_outdated_fixture;
+    if (std.mem.find(u8, cmd, "pacman") != null) {
+        if (std.mem.find(u8, cmd, "-Qu") != null) return pacman_outdated_fixture;
         return pacman_fixture;
     }
-    if (std.mem.indexOf(u8, cmd, "/snap") != null and std.mem.startsWith(u8, cmd, "ls")) {
+    if (std.mem.find(u8, cmd, "/snap") != null and std.mem.startsWith(u8, cmd, "ls")) {
         return ls_snap_fixture;
     }
-    if (std.mem.startsWith(u8, cmd, "snap") or std.mem.indexOf(u8, cmd, "/snap") != null) {
+    if (std.mem.startsWith(u8, cmd, "snap") or std.mem.find(u8, cmd, "/snap") != null) {
         return snap_fixture;
     }
-    if (std.mem.indexOf(u8, cmd, "--upgrades") != null or std.mem.indexOf(u8, cmd, "check-update") != null) {
+    if (std.mem.find(u8, cmd, "--upgrades") != null or std.mem.find(u8, cmd, "check-update") != null) {
         return dnf_upgrades_fixture;
     }
-    if (std.mem.indexOf(u8, cmd, "repoquery") != null) return dnf_fixture;
-    if (std.mem.indexOf(u8, cmd, "list-updates") != null) return zypper_updates_fixture;
-    if (std.mem.indexOf(u8, cmd, "zypper") != null) return zypper_fixture;
-    if (std.mem.startsWith(u8, cmd, "flatpak") or std.mem.indexOf(u8, cmd, "/flatpak") != null) {
-        if (std.mem.indexOf(u8, cmd, "remote-ls") != null or std.mem.indexOf(u8, cmd, "--updates") != null) {
+    if (std.mem.find(u8, cmd, "repoquery") != null) return dnf_fixture;
+    if (std.mem.find(u8, cmd, "list-updates") != null) return zypper_updates_fixture;
+    if (std.mem.find(u8, cmd, "zypper") != null) return zypper_fixture;
+    if (std.mem.startsWith(u8, cmd, "flatpak") or std.mem.find(u8, cmd, "/flatpak") != null) {
+        if (std.mem.find(u8, cmd, "remote-ls") != null or std.mem.find(u8, cmd, "--updates") != null) {
             return flatpak_updates_fixture;
         }
-        if (std.mem.indexOf(u8, cmd, " list") != null or std.mem.indexOf(u8, cmd, " ls") != null) {
+        if (std.mem.find(u8, cmd, " list") != null or std.mem.find(u8, cmd, " ls") != null) {
             return flatpak_list_fixture;
         }
         return flatpak_fixture;
     }
     if (std.mem.startsWith(u8, cmd, "pnpm")) return pnpm_fixture;
     if (std.mem.startsWith(u8, cmd, "npm")) {
-        if (std.mem.indexOf(u8, cmd, "outdated") != null) return npm_outdated_fixture;
+        if (std.mem.find(u8, cmd, "outdated") != null) return npm_outdated_fixture;
         return npm_ls_fixture;
     }
     if (std.mem.startsWith(u8, cmd, "bun")) return bun_fixture;
     if (std.mem.startsWith(u8, cmd, "pipx")) return pipx_fixture;
-    if (std.mem.startsWith(u8, cmd, "pip3 ") or std.mem.indexOf(u8, cmd, "/pip3 ") != null or
-        std.mem.startsWith(u8, cmd, "pip ") or std.mem.indexOf(u8, cmd, "/pip ") != null)
+    if (std.mem.startsWith(u8, cmd, "pip3 ") or std.mem.find(u8, cmd, "/pip3 ") != null or
+        std.mem.startsWith(u8, cmd, "pip ") or std.mem.find(u8, cmd, "/pip ") != null)
     {
-        if (std.mem.indexOf(u8, cmd, "outdated") != null) return pip_fixture;
-        if (std.mem.indexOf(u8, cmd, "not-required") != null) return pip_not_required_fixture;
+        if (std.mem.find(u8, cmd, "outdated") != null) return pip_fixture;
+        if (std.mem.find(u8, cmd, "not-required") != null) return pip_not_required_fixture;
         return pip_list_fixture;
     }
     if (std.mem.startsWith(u8, cmd, "uv")) return uv_fixture;
-    if (std.mem.startsWith(u8, cmd, "brew ") or std.mem.indexOf(u8, cmd, "/brew ") != null) {
+    if (std.mem.startsWith(u8, cmd, "brew ") or std.mem.find(u8, cmd, "/brew ") != null) {
         return brew_fixture;
     }
-    if (std.mem.startsWith(u8, cmd, "gem ") or std.mem.indexOf(u8, cmd, "/gem ") != null) {
+    if (std.mem.startsWith(u8, cmd, "gem ") or std.mem.find(u8, cmd, "/gem ") != null) {
         return gem_fixture;
     }
-    if (std.mem.startsWith(u8, cmd, "composer ") or std.mem.indexOf(u8, cmd, "/composer ") != null) {
+    if (std.mem.startsWith(u8, cmd, "composer ") or std.mem.find(u8, cmd, "/composer ") != null) {
         return composer_fixture;
     }
-    if (std.mem.indexOf(u8, cmd, "/.deno/bin") != null and std.mem.startsWith(u8, cmd, "ls")) {
+    if (std.mem.find(u8, cmd, "/.deno/bin") != null and std.mem.startsWith(u8, cmd, "ls")) {
         return ls_deno_fixture;
     }
-    if (std.mem.indexOf(u8, cmd, "sources.list.d") != null and std.mem.startsWith(u8, cmd, "ls")) {
+    if (std.mem.find(u8, cmd, "sources.list.d") != null and std.mem.startsWith(u8, cmd, "ls")) {
         return apt_sources_fixture;
     }
-    if (std.mem.indexOf(u8, cmd, "/.local/bin") != null and std.mem.startsWith(u8, cmd, "ls")) {
+    if (std.mem.find(u8, cmd, "/.local/bin") != null and std.mem.startsWith(u8, cmd, "ls")) {
         return ls_user_bin_fixture;
     }
-    if ((std.mem.endsWith(u8, cmd, "/home/user/bin") or std.mem.indexOf(u8, cmd, "/home/user/bin/") != null) and
+    if ((std.mem.endsWith(u8, cmd, "/home/user/bin") or std.mem.find(u8, cmd, "/home/user/bin/") != null) and
         std.mem.startsWith(u8, cmd, "ls"))
     {
         return ls_user_home_bin_fixture;
     }
-    if (std.mem.indexOf(u8, cmd, " /usr/bin") != null and std.mem.startsWith(u8, cmd, "ls")) {
+    if (std.mem.find(u8, cmd, " /usr/bin") != null and std.mem.startsWith(u8, cmd, "ls")) {
         return shadow_package_ls;
     }
     if (std.mem.startsWith(u8, cmd, "readlink -f ") or std.mem.startsWith(u8, cmd, "realpath ")) {
-        if (std.mem.indexOf(u8, cmd, "/.local/bin/python3") != null) {
+        if (std.mem.find(u8, cmd, "/.local/bin/python3") != null) {
             return "/home/user/.local/bin/python3";
         }
-        if (std.mem.indexOf(u8, cmd, "/usr/bin/python3") != null) {
+        if (std.mem.find(u8, cmd, "/usr/bin/python3") != null) {
             return "/usr/bin/python3";
         }
         return null;
@@ -412,7 +412,7 @@ fn nativeRun(cmd: []const u8, out: []u8) i32 {
 
 /// Query-only host.exec. Wasm guest imports `host.exec`. Native tests inject fixtures.
 pub fn run(cmd: []const u8, out: []u8) i32 {
-    if (comptime builtin.cpu.arch == .wasm32) {
+    if (comptime builtin.target.cpu.arch == .wasm32) {
         const Imp = struct {
             pub extern "host" fn exec(cmd_ptr: i32, cmd_len: i32, out_ptr: i32, out_cap: i32) i32;
         };
@@ -447,182 +447,182 @@ test "native fixture routes apt pacman snap ls dnf zypper flatpak npm pnpm bun p
     var buf: [2048]u8 = undefined;
     const a = run("apt-get -s autoremove", &buf);
     try std.testing.expect(a > 0);
-    try std.testing.expect(std.mem.indexOf(u8, buf[0..@intCast(a)], "Remv libfoo0") != null);
+    try std.testing.expect(std.mem.find(u8, buf[0..@intCast(a)], "Remv libfoo0") != null);
 
     const au = run("apt list --upgradable", &buf);
     try std.testing.expect(au > 0);
-    try std.testing.expect(std.mem.indexOf(u8, buf[0..@intCast(au)], "upgradable from") != null);
-    try std.testing.expect(std.mem.indexOf(u8, buf[0..@intCast(au)], "git/stable") != null);
+    try std.testing.expect(std.mem.find(u8, buf[0..@intCast(au)], "upgradable from") != null);
+    try std.testing.expect(std.mem.find(u8, buf[0..@intCast(au)], "git/stable") != null);
 
     const p = run("pacman -Qdt", &buf);
     try std.testing.expect(p > 0);
-    try std.testing.expect(std.mem.indexOf(u8, buf[0..@intCast(p)], "libfoo 1.2.3-1") != null);
+    try std.testing.expect(std.mem.find(u8, buf[0..@intCast(p)], "libfoo 1.2.3-1") != null);
 
     const pu = run("pacman -Qu", &buf);
     try std.testing.expect(pu > 0);
-    try std.testing.expect(std.mem.indexOf(u8, buf[0..@intCast(pu)], "coreutils 9.5-1 -> 9.5-2") != null);
+    try std.testing.expect(std.mem.find(u8, buf[0..@intCast(pu)], "coreutils 9.5-1 -> 9.5-2") != null);
 
     const aur = run("paru -Qua", &buf);
     try std.testing.expect(aur > 0);
-    try std.testing.expect(std.mem.indexOf(u8, buf[0..@intCast(aur)], "coreutils 9.5-1 -> 9.5-2") != null);
+    try std.testing.expect(std.mem.find(u8, buf[0..@intCast(aur)], "coreutils 9.5-1 -> 9.5-2") != null);
 
     const dpkg = run("dpkg -l", &buf);
     try std.testing.expect(dpkg > 0);
-    try std.testing.expect(std.mem.indexOf(u8, buf[0..@intCast(dpkg)], "rc  oldpkg") != null);
+    try std.testing.expect(std.mem.find(u8, buf[0..@intCast(dpkg)], "rc  oldpkg") != null);
 
     const ppa = run("ls -1b /etc/apt/sources.list.d", &buf);
     try std.testing.expect(ppa > 0);
-    try std.testing.expect(std.mem.indexOf(u8, buf[0..@intCast(ppa)], "deadsnakes-ubuntu-ppa-noble.list") != null);
+    try std.testing.expect(std.mem.find(u8, buf[0..@intCast(ppa)], "deadsnakes-ubuntu-ppa-noble.list") != null);
 
     const s = run("snap list --all", &buf);
     try std.testing.expect(s > 0);
-    try std.testing.expect(std.mem.indexOf(u8, buf[0..@intCast(s)], "chromium") != null);
+    try std.testing.expect(std.mem.find(u8, buf[0..@intCast(s)], "chromium") != null);
 
     const lsnap = run("ls -1 /home/user/snap", &buf);
     try std.testing.expect(lsnap > 0);
-    try std.testing.expect(std.mem.indexOf(u8, buf[0..@intCast(lsnap)], "gone-app") != null);
-    try std.testing.expect(std.mem.indexOf(u8, buf[0..@intCast(lsnap)], "firefox") != null);
+    try std.testing.expect(std.mem.find(u8, buf[0..@intCast(lsnap)], "gone-app") != null);
+    try std.testing.expect(std.mem.find(u8, buf[0..@intCast(lsnap)], "firefox") != null);
 
     const l = run("ls -1", &buf);
     try std.testing.expect(l > 0);
-    try std.testing.expect(std.mem.indexOf(u8, buf[0..@intCast(l)], "gone-app") != null);
+    try std.testing.expect(std.mem.find(u8, buf[0..@intCast(l)], "gone-app") != null);
 
     const lbin = run("ls -1 /home/user/.local/bin", &buf);
     try std.testing.expect(lbin > 0);
-    try std.testing.expect(std.mem.indexOf(u8, buf[0..@intCast(lbin)], "gone-app") != null);
-    try std.testing.expect(std.mem.indexOf(u8, buf[0..@intCast(lbin)], "herdr-link") != null);
-    try std.testing.expect(std.mem.indexOf(u8, buf[0..@intCast(lbin)], "python3") != null);
-    try std.testing.expect(std.mem.indexOf(u8, buf[0..@intCast(lbin)], "orphan-cfg") == null);
+    try std.testing.expect(std.mem.find(u8, buf[0..@intCast(lbin)], "gone-app") != null);
+    try std.testing.expect(std.mem.find(u8, buf[0..@intCast(lbin)], "herdr-link") != null);
+    try std.testing.expect(std.mem.find(u8, buf[0..@intCast(lbin)], "python3") != null);
+    try std.testing.expect(std.mem.find(u8, buf[0..@intCast(lbin)], "orphan-cfg") == null);
 
     const lusr = run("ls -1 /usr/bin", &buf);
     try std.testing.expect(lusr > 0);
-    try std.testing.expect(std.mem.indexOf(u8, buf[0..@intCast(lusr)], "python3") != null);
+    try std.testing.expect(std.mem.find(u8, buf[0..@intCast(lusr)], "python3") != null);
 
     const rl_over = run("readlink -f /home/user/.local/bin/python3", &buf);
     try std.testing.expect(rl_over > 0);
-    try std.testing.expect(std.mem.indexOf(u8, buf[0..@intCast(rl_over)], "/home/user/.local/bin/python3") != null);
+    try std.testing.expect(std.mem.find(u8, buf[0..@intCast(rl_over)], "/home/user/.local/bin/python3") != null);
     const rl_pkg = run("readlink -f /usr/bin/python3", &buf);
     try std.testing.expect(rl_pkg > 0);
-    try std.testing.expect(std.mem.indexOf(u8, buf[0..@intCast(rl_pkg)], "/usr/bin/python3") != null);
+    try std.testing.expect(std.mem.find(u8, buf[0..@intCast(rl_pkg)], "/usr/bin/python3") != null);
 
     const la = run("ls -1A", &buf);
     try std.testing.expect(la > 0);
-    try std.testing.expect(std.mem.indexOf(u8, buf[0..@intCast(la)], ".mozilla") != null);
-    try std.testing.expect(std.mem.indexOf(u8, buf[0..@intCast(la)], ".wine") != null);
+    try std.testing.expect(std.mem.find(u8, buf[0..@intCast(la)], ".mozilla") != null);
+    try std.testing.expect(std.mem.find(u8, buf[0..@intCast(la)], ".wine") != null);
     const la_root = run("ls -1A /home/user", &buf);
     try std.testing.expect(la_root > 0);
-    try std.testing.expect(std.mem.indexOf(u8, buf[0..@intCast(la_root)], ".mozilla") != null);
-    try std.testing.expect(std.mem.indexOf(u8, buf[0..@intCast(la_root)], "gone-app") == null);
+    try std.testing.expect(std.mem.find(u8, buf[0..@intCast(la_root)], ".mozilla") != null);
+    try std.testing.expect(std.mem.find(u8, buf[0..@intCast(la_root)], "gone-app") == null);
 
     const d = run("dnf5 repoquery --unneeded --qf %{name}", &buf);
     try std.testing.expect(d > 0);
-    try std.testing.expect(std.mem.indexOf(u8, buf[0..@intCast(d)], "libfoo") != null);
-    try std.testing.expect(std.mem.indexOf(u8, buf[0..@intCast(d)], "python3-bar") != null);
+    try std.testing.expect(std.mem.find(u8, buf[0..@intCast(d)], "libfoo") != null);
+    try std.testing.expect(std.mem.find(u8, buf[0..@intCast(d)], "python3-bar") != null);
 
     const du = run("dnf list --upgrades", &buf);
     try std.testing.expect(du > 0);
-    try std.testing.expect(std.mem.indexOf(u8, buf[0..@intCast(du)], "git.x86_64") != null);
-    try std.testing.expect(std.mem.indexOf(u8, buf[0..@intCast(du)], "2.45.1-1.fc40") != null);
+    try std.testing.expect(std.mem.find(u8, buf[0..@intCast(du)], "git.x86_64") != null);
+    try std.testing.expect(std.mem.find(u8, buf[0..@intCast(du)], "2.45.1-1.fc40") != null);
 
     const dc = run("dnf check-update", &buf);
     try std.testing.expect(dc > 0);
-    try std.testing.expect(std.mem.indexOf(u8, buf[0..@intCast(dc)], "firefox.x86_64") != null);
+    try std.testing.expect(std.mem.find(u8, buf[0..@intCast(dc)], "firefox.x86_64") != null);
 
     const z = run("zypper --non-interactive packages --unneeded", &buf);
     try std.testing.expect(z > 0);
-    try std.testing.expect(std.mem.indexOf(u8, buf[0..@intCast(z)], "libfoo") != null);
-    try std.testing.expect(std.mem.indexOf(u8, buf[0..@intCast(z)], "1.2.3-1") != null);
+    try std.testing.expect(std.mem.find(u8, buf[0..@intCast(z)], "libfoo") != null);
+    try std.testing.expect(std.mem.find(u8, buf[0..@intCast(z)], "1.2.3-1") != null);
 
     const zu = run("zypper --non-interactive list-updates", &buf);
     try std.testing.expect(zu > 0);
-    try std.testing.expect(std.mem.indexOf(u8, buf[0..@intCast(zu)], "2.45.1-1.1") != null);
-    try std.testing.expect(std.mem.indexOf(u8, buf[0..@intCast(zu)], "vim") != null);
+    try std.testing.expect(std.mem.find(u8, buf[0..@intCast(zu)], "2.45.1-1.1") != null);
+    try std.testing.expect(std.mem.find(u8, buf[0..@intCast(zu)], "vim") != null);
 
     const f = run("flatpak uninstall --unused --dry-run", &buf);
     try std.testing.expect(f > 0);
-    try std.testing.expect(std.mem.indexOf(u8, buf[0..@intCast(f)], "org.freedesktop.Platform.GL.default") != null);
-    try std.testing.expect(std.mem.indexOf(u8, buf[0..@intCast(f)], "remote-ls") == null);
+    try std.testing.expect(std.mem.find(u8, buf[0..@intCast(f)], "org.freedesktop.Platform.GL.default") != null);
+    try std.testing.expect(std.mem.find(u8, buf[0..@intCast(f)], "remote-ls") == null);
 
     const fu = run("flatpak remote-ls --updates --app --columns=application,version", &buf);
     try std.testing.expect(fu > 0);
-    try std.testing.expect(std.mem.indexOf(u8, buf[0..@intCast(fu)], "org.mozilla.firefox") != null);
-    try std.testing.expect(std.mem.indexOf(u8, buf[0..@intCast(fu)], "130.0") != null);
+    try std.testing.expect(std.mem.find(u8, buf[0..@intCast(fu)], "org.mozilla.firefox") != null);
+    try std.testing.expect(std.mem.find(u8, buf[0..@intCast(fu)], "130.0") != null);
 
     const fl = run("flatpak list --app --columns=application,version", &buf);
     try std.testing.expect(fl > 0);
-    try std.testing.expect(std.mem.indexOf(u8, buf[0..@intCast(fl)], "128.0") != null);
+    try std.testing.expect(std.mem.find(u8, buf[0..@intCast(fl)], "128.0") != null);
 
     const nls = run("npm ls -g --depth=0 --json", &buf);
     try std.testing.expect(nls > 0);
-    try std.testing.expect(std.mem.indexOf(u8, buf[0..@intCast(nls)], "typescript") != null);
-    try std.testing.expect(std.mem.indexOf(u8, buf[0..@intCast(nls)], "prettier") != null);
+    try std.testing.expect(std.mem.find(u8, buf[0..@intCast(nls)], "typescript") != null);
+    try std.testing.expect(std.mem.find(u8, buf[0..@intCast(nls)], "prettier") != null);
 
     const nod = run("npm outdated -g --json", &buf);
     try std.testing.expect(nod > 0);
-    try std.testing.expect(std.mem.indexOf(u8, buf[0..@intCast(nod)], "wanted") != null);
+    try std.testing.expect(std.mem.find(u8, buf[0..@intCast(nod)], "wanted") != null);
 
     const pn = run("pnpm ls -g --depth=0 --json", &buf);
     try std.testing.expect(pn > 0);
-    try std.testing.expect(std.mem.indexOf(u8, buf[0..@intCast(pn)], "nx") != null);
-    try std.testing.expect(std.mem.indexOf(u8, buf[0..@intCast(pn)], "typescript") == null);
+    try std.testing.expect(std.mem.find(u8, buf[0..@intCast(pn)], "nx") != null);
+    try std.testing.expect(std.mem.find(u8, buf[0..@intCast(pn)], "typescript") == null);
 
     const b = run("bun pm ls -g", &buf);
     try std.testing.expect(b > 0);
-    try std.testing.expect(std.mem.indexOf(u8, buf[0..@intCast(b)], "typescript@5.4.5") != null);
+    try std.testing.expect(std.mem.find(u8, buf[0..@intCast(b)], "typescript@5.4.5") != null);
 
     const px = run("pipx list --json", &buf);
     try std.testing.expect(px > 0);
-    try std.testing.expect(std.mem.indexOf(u8, buf[0..@intCast(px)], "httpie") != null);
+    try std.testing.expect(std.mem.find(u8, buf[0..@intCast(px)], "httpie") != null);
 
     const pipnr = run("pip list --user --not-required --format=json", &buf);
     try std.testing.expect(pipnr > 0);
-    try std.testing.expect(std.mem.indexOf(u8, buf[0..@intCast(pipnr)], "httpie") != null);
-    try std.testing.expect(std.mem.indexOf(u8, buf[0..@intCast(pipnr)], "urllib3") == null);
+    try std.testing.expect(std.mem.find(u8, buf[0..@intCast(pipnr)], "httpie") != null);
+    try std.testing.expect(std.mem.find(u8, buf[0..@intCast(pipnr)], "urllib3") == null);
 
     const pip = run("pip list --user --outdated --format=json", &buf);
     try std.testing.expect(pip > 0);
-    try std.testing.expect(std.mem.indexOf(u8, buf[0..@intCast(pip)], "requests") != null);
-    try std.testing.expect(std.mem.indexOf(u8, buf[0..@intCast(pip)], "2.32.3") != null);
+    try std.testing.expect(std.mem.find(u8, buf[0..@intCast(pip)], "requests") != null);
+    try std.testing.expect(std.mem.find(u8, buf[0..@intCast(pip)], "2.32.3") != null);
 
     const pip3 = run("pip3 list --user --outdated --format=json", &buf);
     try std.testing.expect(pip3 > 0);
-    try std.testing.expect(std.mem.indexOf(u8, buf[0..@intCast(pip3)], "urllib3") != null);
+    try std.testing.expect(std.mem.find(u8, buf[0..@intCast(pip3)], "urllib3") != null);
 
     const u = run("uv tool list", &buf);
     try std.testing.expect(u > 0);
-    try std.testing.expect(std.mem.indexOf(u8, buf[0..@intCast(u)], "ruff v0.6.8") != null);
+    try std.testing.expect(std.mem.find(u8, buf[0..@intCast(u)], "ruff v0.6.8") != null);
 
     const br = run("brew outdated --json=v2", &buf);
     try std.testing.expect(br > 0);
-    try std.testing.expect(std.mem.indexOf(u8, buf[0..@intCast(br)], "wget") != null);
-    try std.testing.expect(std.mem.indexOf(u8, buf[0..@intCast(br)], "visual-studio-code") != null);
+    try std.testing.expect(std.mem.find(u8, buf[0..@intCast(br)], "wget") != null);
+    try std.testing.expect(std.mem.find(u8, buf[0..@intCast(br)], "visual-studio-code") != null);
 
     const gm = run("gem outdated", &buf);
     try std.testing.expect(gm > 0);
-    try std.testing.expect(std.mem.indexOf(u8, buf[0..@intCast(gm)], "sass") != null);
-    try std.testing.expect(std.mem.indexOf(u8, buf[0..@intCast(gm)], "nokogiri") != null);
+    try std.testing.expect(std.mem.find(u8, buf[0..@intCast(gm)], "sass") != null);
+    try std.testing.expect(std.mem.find(u8, buf[0..@intCast(gm)], "nokogiri") != null);
 
     const co = run("composer global outdated", &buf);
     try std.testing.expect(co > 0);
-    try std.testing.expect(std.mem.indexOf(u8, buf[0..@intCast(co)], "laravel/installer") != null);
-    try std.testing.expect(std.mem.indexOf(u8, buf[0..@intCast(co)], "5.8.0 ! 5.10.0") != null);
-    try std.testing.expect(std.mem.indexOf(u8, buf[0..@intCast(co)], "phpunit/phpunit") != null);
+    try std.testing.expect(std.mem.find(u8, buf[0..@intCast(co)], "laravel/installer") != null);
+    try std.testing.expect(std.mem.find(u8, buf[0..@intCast(co)], "5.8.0 ! 5.10.0") != null);
+    try std.testing.expect(std.mem.find(u8, buf[0..@intCast(co)], "phpunit/phpunit") != null);
 
     const di = run("docker images -f dangling=true", &buf);
     try std.testing.expect(di > 0);
-    try std.testing.expect(std.mem.indexOf(u8, buf[0..@intCast(di)], "a1b2c3d4e5f6") != null);
+    try std.testing.expect(std.mem.find(u8, buf[0..@intCast(di)], "a1b2c3d4e5f6") != null);
 
     const dv = run("docker volume ls -f dangling=true", &buf);
     try std.testing.expect(dv > 0);
-    try std.testing.expect(std.mem.indexOf(u8, buf[0..@intCast(dv)], "orphvol") != null);
+    try std.testing.expect(std.mem.find(u8, buf[0..@intCast(dv)], "orphvol") != null);
 
     const dp = run("docker ps -a -f status=exited", &buf);
     try std.testing.expect(dp > 0);
-    try std.testing.expect(std.mem.indexOf(u8, buf[0..@intCast(dp)], "c0ffee123456") != null);
+    try std.testing.expect(std.mem.find(u8, buf[0..@intCast(dp)], "c0ffee123456") != null);
 
     const pi = run("podman images -f dangling=true", &buf);
     try std.testing.expect(pi > 0);
-    try std.testing.expect(std.mem.indexOf(u8, buf[0..@intCast(pi)], "b9e8d7c6b5a4") != null);
+    try std.testing.expect(std.mem.find(u8, buf[0..@intCast(pi)], "b9e8d7c6b5a4") != null);
 
     const rp = run("realpath /home/user/.local/bin/python3", &buf);
     try std.testing.expect(rp > 0);

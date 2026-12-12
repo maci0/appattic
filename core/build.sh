@@ -49,6 +49,7 @@ if [[ -z "${SOURCE_DATE_EPOCH:-}" ]]; then
     export SOURCE_DATE_EPOCH
 fi
 root=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+ROOT="$(dirname -- "$root")"
 out="$root/out"
 mkdir -p "$out"
 
@@ -108,7 +109,7 @@ if [[ "${1:-}" == "test" ]]; then
         # matches nothing, so a typo in the name would read as a green run.
         # The count is taken from the progress lines the runner prints.
         printf '%s\n' "$log"
-        if ! printf '%s\n' "$log" | grep -qE '^[0-9]+/[0-9]+ '; then
+        if ! grep -qE '^[0-9]+/[0-9]+ ' <<<"$log"; then
             echo "error: no test named '$filter' in $name" >&2
             echo "note: a test in an imported module is not in $name; run it from" >&2
             echo "      that module instead: zig test core/src/<module>.zig 2>&1 |" >&2

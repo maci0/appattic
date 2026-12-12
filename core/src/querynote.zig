@@ -339,8 +339,8 @@ test "failures past the bound are counted, not dropped" {
     for (0..max_logged) |_| log.add("dpkg -l", host_exec.fail);
     log.write(&w);
     const note = w.slice().?;
-    try std.testing.expect(std.mem.indexOf(u8, note, "1 more command did not answer") != null);
-    try std.testing.expect(std.mem.indexOf(u8, note, "more commands did not answer") == null);
+    try std.testing.expect(std.mem.find(u8, note, "1 more command did not answer") != null);
+    try std.testing.expect(std.mem.find(u8, note, "more commands did not answer") == null);
 }
 
 test "the dropped count is the real overflow, not the bound" {
@@ -355,7 +355,7 @@ test "the dropped count is the real overflow, not the bound" {
     log.write(&w);
     try std.testing.expectEqual(12, log.dropped);
     try std.testing.expect(
-        std.mem.indexOf(u8, w.slice().?, "12 more commands did not answer") != null,
+        std.mem.find(u8, w.slice().?, "12 more commands did not answer") != null,
     );
 }
 
@@ -389,8 +389,8 @@ test "truncated lists and failed commands share one note" {
     log.addTruncatedRows(32, 32);
     log.write(&w);
     const note = w.slice().?;
-    try std.testing.expect(std.mem.indexOf(u8, note, "apt list --upgradable did not answer") != null);
-    try std.testing.expect(std.mem.indexOf(u8, note, "2 lists hit the row limit") != null);
+    try std.testing.expect(std.mem.find(u8, note, "apt list --upgradable did not answer") != null);
+    try std.testing.expect(std.mem.find(u8, note, "2 lists hit the row limit") != null);
 }
 
 test "the triple shrinker drains the third list before the second, and a wrapped render carries its own state" {

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Native micro-benchmarks for the Zig core (Linux only: uses clock_gettime).
+# Native micro-benchmarks for the Zig core (Linux only).
 # Not part of ./core/build.sh; run on demand: ./core/bench.sh [filter-substr]
 # One line per benchmark: "<name> <iters> <ns/op> <checksum>", then a final
 # "sink=<n>" line so the optimizer cannot drop a benchmarked loop.
@@ -39,13 +39,14 @@ if [[ $# -gt 1 ]]; then
     exit 2
 fi
 if [[ "$(uname -s)" != Linux ]]; then
-    echo "core/bench.sh needs Linux (std.os.linux timer)" >&2
+    echo "core/bench.sh needs Linux" >&2
     exit 2
 fi
 root=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+ROOT="$(dirname -- "$root")"
 # shellcheck source=../scripts/find-zig.sh
 . "$root/../scripts/find-zig.sh"
-if ! appattic_find_zig; then
+if ! appattic_require_zig; then
     echo "error: zig missing (need the .zig-version toolchain)" >&2
     echo "macOS: brew install zig. Linux: bash scripts/linux-deps.sh --install-zig" >&2
     exit 1
@@ -62,7 +63,7 @@ trap 'rm -rf "$tmp"' EXIT
 cp -R "$root"/src/. "$tmp/"
 cp "$root/bench/bench.zig" "$tmp/bench.zig"
 out="$tmp/zigbench"
-(cd "$tmp" && zig build-exe -OReleaseFast bench.zig -femit-bin=zigbench)
+(cd "$tmp" && zig build-exe -Ofast bench.zig -femit-bin=zigbench)
 if [[ -n "${1:-}" ]]; then
     "$out" | grep -F -- "${1}" || true
 else

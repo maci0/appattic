@@ -42,16 +42,16 @@ fn splitNameVer(s: []const u8) ?BunGlobal {
     if (s.len == 0) return null;
     const at: usize = blk: {
         if (s[0] == '@') {
-            const slash = std.mem.indexOfScalar(u8, s, '/') orelse return null;
-            const rel = std.mem.indexOfScalar(u8, s[slash + 1 ..], '@') orelse return null;
+            const slash = std.mem.findScalar(u8, s, '/') orelse return null;
+            const rel = std.mem.findScalar(u8, s[slash + 1 ..], '@') orelse return null;
             break :blk slash + 1 + rel;
         }
-        break :blk std.mem.indexOfScalar(u8, s, '@') orelse return null;
+        break :blk std.mem.findScalar(u8, s, '@') orelse return null;
     };
     if (at == 0 or at + 1 >= s.len) return null;
     const name = s[0..at];
     var version = s[at + 1 ..];
-    if (std.mem.indexOfAny(u8, version, " \t")) |sp| version = version[0..sp];
+    if (std.mem.findAny(u8, version, " \t")) |sp| version = version[0..sp];
     if (!jsonbuf.isSafePkgName(name)) return null;
     if (version.len == 0) return null;
     return .{ .name = name, .version = version };
@@ -164,21 +164,21 @@ test "plugin_query present JSON comes from bun pm ls -g fixture" {
     try std.testing.expectEqual(@as(i32, 0), query_impl(1));
     const json = result_buf[0..result_nbytes];
     try std.testing.expect(jsonbuf.isValidJson(json));
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"plugin\":\"bun\"") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "typescript") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "prettier") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "bun remove -g typescript") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "if bun pm ls -g | grep -qF -- typescript@; then bun remove -g typescript; fi") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "bun add") == null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "package.json") == null);
+    try std.testing.expect(std.mem.find(u8, json, "\"plugin\":\"bun\"") != null);
+    try std.testing.expect(std.mem.find(u8, json, "typescript") != null);
+    try std.testing.expect(std.mem.find(u8, json, "prettier") != null);
+    try std.testing.expect(std.mem.find(u8, json, "bun remove -g typescript") != null);
+    try std.testing.expect(std.mem.find(u8, json, "if bun pm ls -g | grep -qF -- typescript@; then bun remove -g typescript; fi") != null);
+    try std.testing.expect(std.mem.find(u8, json, "bun add") == null);
+    try std.testing.expect(std.mem.find(u8, json, "package.json") == null);
 }
 
 test "plugin_query missing is empty findings" {
     try std.testing.expectEqual(@as(i32, 0), query_impl(0));
     const json = result_buf[0..result_nbytes];
     try std.testing.expect(jsonbuf.isValidJson(json));
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"findings\":[]") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "bun missing") != null);
+    try std.testing.expect(std.mem.find(u8, json, "\"findings\":[]") != null);
+    try std.testing.expect(std.mem.find(u8, json, "bun missing") != null);
 }
 
 test "parseBunGlobalList skips the node_modules header with an at in the home" {
@@ -254,10 +254,10 @@ fn fuzzBunGlobalList(_: void, smith: *std.testing.Smith) !void {
         try std.testing.expect(h.version.len > 0);
         // A version stops at the first blank, so whitespace in one means the
         // split ran past the row.
-        try std.testing.expect(std.mem.indexOfAny(u8, h.version, " \t\r\n") == null);
+        try std.testing.expect(std.mem.findAny(u8, h.version, " \t\r\n") == null);
         // The split leaves the `@` with the version side; an empty name, or a
         // name still carrying the separator, was never a package row.
         try std.testing.expect(h.name.len > 0);
-        try std.testing.expect(h.name[0] != '@' or std.mem.indexOfScalar(u8, h.name, '@') == 0);
+        try std.testing.expect(h.name[0] != '@' or std.mem.findScalar(u8, h.name, '@') == 0);
     }
 }

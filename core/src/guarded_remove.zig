@@ -157,8 +157,8 @@ test "name guard quotes an injected name in both halves" {
     var w = jsonbuf.W{ .buf = &buf };
     writeNameGuard(&w, &q_buf, "test -e /home/user/.deno/bin/", "deno uninstall --global ", "x'; reboot; '");
     const got = w.slice() orelse return error.Overflow;
-    try std.testing.expect(std.mem.indexOf(u8, got, "if test -e /home/user/.deno/bin/'x'\\''; reboot; '\\'''; then ") != null);
-    try std.testing.expect(std.mem.indexOf(u8, got, "deno uninstall --global 'x'\\''; reboot; '\\'''; fi") != null);
+    try std.testing.expect(std.mem.find(u8, got, "if test -e /home/user/.deno/bin/'x'\\''; reboot; '\\'''; then ") != null);
+    try std.testing.expect(std.mem.find(u8, got, "deno uninstall --global 'x'\\''; reboot; '\\'''; fi") != null);
 }
 
 test "upgrade guard runs only while the package is still behind" {
@@ -233,8 +233,8 @@ test "row guard composes a name at the longest jsonbuf accepts" {
     const out = w.slice() orelse return error.Overflow;
     // The whole row is in the output, both halves and the name, so a compose
     // that dropped the tail would show up as a missing prefix here.
-    try std.testing.expect(std.mem.indexOf(u8, out, "package aaa") != null);
-    try std.testing.expect(std.mem.indexOf(u8, out, "then npm -g uninstall aaa") != null);
+    try std.testing.expect(std.mem.find(u8, out, "package aaa") != null);
+    try std.testing.expect(std.mem.find(u8, out, "then npm -g uninstall aaa") != null);
     try std.testing.expect(!w.failed);
 }
 

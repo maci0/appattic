@@ -233,36 +233,36 @@ test "renderPip keeps a large user-site list" {
     try std.testing.expect(renderPip(&.{}, &hits));
     const json = result_buf[0..result_nbytes];
     try std.testing.expect(jsonbuf.isValidJson(json));
-    try std.testing.expect(std.mem.indexOf(u8, json, "pkg-00") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "pkg-79") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "pip uninstall -y --user pkg-00") != null);
+    try std.testing.expect(std.mem.find(u8, json, "pkg-00") != null);
+    try std.testing.expect(std.mem.find(u8, json, "pkg-79") != null);
+    try std.testing.expect(std.mem.find(u8, json, "pip uninstall -y --user pkg-00") != null);
 }
 
 test "plugin_query present JSON comes from pip list --user --outdated fixture" {
     try std.testing.expectEqual(@as(i32, 0), query_impl(1));
     const json = result_buf[0..result_nbytes];
     try std.testing.expect(jsonbuf.isValidJson(json));
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"plugin\":\"pip\"") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"kind\":\"outdated\"") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"kind\":\"global\"") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "httpie") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "pip uninstall -y --user httpie") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "if pip show httpie; then pip uninstall -y --user httpie; fi") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "requests") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "2.28.1") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "2.32.3") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "urllib3") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"updatable\":false") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "pip install") == null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "pip3 install") == null);
+    try std.testing.expect(std.mem.find(u8, json, "\"plugin\":\"pip\"") != null);
+    try std.testing.expect(std.mem.find(u8, json, "\"kind\":\"outdated\"") != null);
+    try std.testing.expect(std.mem.find(u8, json, "\"kind\":\"global\"") != null);
+    try std.testing.expect(std.mem.find(u8, json, "httpie") != null);
+    try std.testing.expect(std.mem.find(u8, json, "pip uninstall -y --user httpie") != null);
+    try std.testing.expect(std.mem.find(u8, json, "if pip show httpie; then pip uninstall -y --user httpie; fi") != null);
+    try std.testing.expect(std.mem.find(u8, json, "requests") != null);
+    try std.testing.expect(std.mem.find(u8, json, "2.28.1") != null);
+    try std.testing.expect(std.mem.find(u8, json, "2.32.3") != null);
+    try std.testing.expect(std.mem.find(u8, json, "urllib3") != null);
+    try std.testing.expect(std.mem.find(u8, json, "\"updatable\":false") != null);
+    try std.testing.expect(std.mem.find(u8, json, "pip install") == null);
+    try std.testing.expect(std.mem.find(u8, json, "pip3 install") == null);
 }
 
 test "plugin_query missing is empty findings" {
     try std.testing.expectEqual(@as(i32, 0), query_impl(0));
     const json = result_buf[0..result_nbytes];
     try std.testing.expect(jsonbuf.isValidJson(json));
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"findings\":[]") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "pip missing") != null);
+    try std.testing.expect(std.mem.find(u8, json, "\"findings\":[]") != null);
+    try std.testing.expect(std.mem.find(u8, json, "pip missing") != null);
 }
 
 test "parsePipOutdatedJSON does not carry a field across elements" {
@@ -347,8 +347,8 @@ fn fuzzPipOutdatedJson(_: void, smith: *std.testing.Smith) !void {
         try std.testing.expect(sliceInside(text, row.current));
         try std.testing.expect(sliceInside(text, row.latest));
         // A field is a whole string token, so none keeps the quoting around it.
-        try std.testing.expect(std.mem.indexOfScalar(u8, row.name, '"') == null);
-        try std.testing.expect(std.mem.indexOfScalar(u8, row.name, '\\') == null);
+        try std.testing.expect(std.mem.findScalar(u8, row.name, '"') == null);
+        try std.testing.expect(std.mem.findScalar(u8, row.name, '\\') == null);
     }
 
     var again: [32]PipOutdated = undefined;

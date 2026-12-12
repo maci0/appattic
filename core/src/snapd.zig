@@ -359,28 +359,28 @@ test "plugin_query present JSON comes from snap list --all fixture" {
     try std.testing.expectEqual(@as(i32, 0), query_impl(1));
     const json = result_buf[0..result_nbytes];
     try std.testing.expect(jsonbuf.isValidJson(json));
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"plugin\":\"snapd\"") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "disabled-revision") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "chromium") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "1846") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "1033") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "snap remove chromium --revision 1846") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "orphan-dir") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "gone-app") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "rm -rf /home/user/snap/gone-app") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "/home/user/snap/firefox") == null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "snap remove --purge") == null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "rm /usr/bin/snap") == null);
+    try std.testing.expect(std.mem.find(u8, json, "\"plugin\":\"snapd\"") != null);
+    try std.testing.expect(std.mem.find(u8, json, "disabled-revision") != null);
+    try std.testing.expect(std.mem.find(u8, json, "chromium") != null);
+    try std.testing.expect(std.mem.find(u8, json, "1846") != null);
+    try std.testing.expect(std.mem.find(u8, json, "1033") != null);
+    try std.testing.expect(std.mem.find(u8, json, "snap remove chromium --revision 1846") != null);
+    try std.testing.expect(std.mem.find(u8, json, "orphan-dir") != null);
+    try std.testing.expect(std.mem.find(u8, json, "gone-app") != null);
+    try std.testing.expect(std.mem.find(u8, json, "rm -rf /home/user/snap/gone-app") != null);
+    try std.testing.expect(std.mem.find(u8, json, "/home/user/snap/firefox") == null);
+    try std.testing.expect(std.mem.find(u8, json, "snap remove --purge") == null);
+    try std.testing.expect(std.mem.find(u8, json, "rm /usr/bin/snap") == null);
     // Both the row command and the script line are guarded: `snap remove`
     // exits nonzero for a revision it cannot find, so an unguarded line would
     // stop a rerun of the script at the first already-removed revision and
     // strand the rest.
     const guard_line = "if test -e /var/lib/snapd/snaps/chromium_1846.snap; then " ++
         "snap remove chromium --revision 1846; fi";
-    try std.testing.expect(std.mem.indexOf(u8, json, guard_line) != null);
+    try std.testing.expect(std.mem.find(u8, json, guard_line) != null);
     // core22 is the first revision the script removes, so the header is
     // followed by its guard and the script is a run of guarded lines.
-    try std.testing.expect(std.mem.indexOf(
+    try std.testing.expect(std.mem.find(
         u8,
         json,
         "# AppAttic snapd. Review before running.\\nif test -e /var/lib/snapd/snaps/core22_1033.snap; " ++
@@ -392,7 +392,7 @@ test "plugin_query missing is empty findings" {
     try std.testing.expectEqual(@as(i32, 0), query_impl(0));
     const json = result_buf[0..result_nbytes];
     try std.testing.expect(jsonbuf.isValidJson(json));
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"findings\":[]") != null);
+    try std.testing.expect(std.mem.find(u8, json, "\"findings\":[]") != null);
 }
 
 test "renderSnapd shell-quotes a snap name and an orphan path" {
@@ -404,12 +404,12 @@ test "renderSnapd shell-quotes a snap name and an orphan path" {
     // The injected `;` is inside one single-quoted word, so the script that
     // gets run under pkexec holds one argv entry per value. The backslash of
     // `'\''` is JSON-escaped in the result, so the text carries `\\''`.
-    try std.testing.expect(std.mem.indexOf(u8, json, "rm -rf '/home/user/snap/a'\\\\''; reboot; '\\\\'''") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "snap remove 'x'\\\\''; reboot; '\\\\''' --revision '1; reboot; '") != null);
+    try std.testing.expect(std.mem.find(u8, json, "rm -rf '/home/user/snap/a'\\\\''; reboot; '\\\\'''") != null);
+    try std.testing.expect(std.mem.find(u8, json, "snap remove 'x'\\\\''; reboot; '\\\\''' --revision '1; reboot; '") != null);
     // Unquoted, the name would have ended the word and run a second command.
-    try std.testing.expect(std.mem.indexOf(u8, json, "rm -rf /home/user/snap/a'; reboot; '") == null);
+    try std.testing.expect(std.mem.find(u8, json, "rm -rf /home/user/snap/a'; reboot; '") == null);
     // The finding id is JSON, so a quote in the name must be escaped there too.
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"id\":\"x'; reboot; '_1; reboot; '\"") != null);
+    try std.testing.expect(std.mem.find(u8, json, "\"id\":\"x'; reboot; '_1; reboot; '\"") != null);
 }
 
 const sliceInside = fuzzsupport.sliceInside;
@@ -485,7 +485,7 @@ fn fuzzSnapList(_: void, smith: *std.testing.Smith) !void {
         try std.testing.expect(sliceInside(&store, kept));
         try std.testing.expect(kept.len == 0 or kept[kept.len - 1] != '\n');
         if (nn != 0 and kept.len != 0) try std.testing.expect(kept[0] != '\n');
-        try std.testing.expect(std.mem.indexOf(u8, kept, "\n\n") == null);
+        try std.testing.expect(std.mem.find(u8, kept, "\n\n") == null);
         var lines = std.mem.splitScalar(u8, kept, '\n');
         var seen: usize = 0;
         while (lines.next()) |line| {
@@ -493,7 +493,7 @@ fn fuzzSnapList(_: void, smith: *std.testing.Smith) !void {
             seen += 1;
             try std.testing.expect(jsonbuf.isSafeIdent(line));
             // A name is dropped whole or kept whole, never clipped to the store.
-            try std.testing.expect(std.mem.indexOf(u8, text, line) != null);
+            try std.testing.expect(std.mem.find(u8, text, line) != null);
         }
         try std.testing.expect(seen <= nn);
     } else {

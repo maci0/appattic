@@ -127,22 +127,22 @@ test "plugin_query present JSON comes from uv tool list fixture" {
     try std.testing.expectEqual(@as(i32, 0), query_impl(1));
     const json = result_buf[0..result_nbytes];
     try std.testing.expect(jsonbuf.isValidJson(json));
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"plugin\":\"uv\"") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "ruff") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "0.6.8") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "httpie") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "uv tool uninstall ruff") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "if uv tool list | grep -qF -- 'ruff v'; then uv tool uninstall ruff; fi") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "uv pip install") == null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "pip install") == null);
+    try std.testing.expect(std.mem.find(u8, json, "\"plugin\":\"uv\"") != null);
+    try std.testing.expect(std.mem.find(u8, json, "ruff") != null);
+    try std.testing.expect(std.mem.find(u8, json, "0.6.8") != null);
+    try std.testing.expect(std.mem.find(u8, json, "httpie") != null);
+    try std.testing.expect(std.mem.find(u8, json, "uv tool uninstall ruff") != null);
+    try std.testing.expect(std.mem.find(u8, json, "if uv tool list | grep -qF -- 'ruff v'; then uv tool uninstall ruff; fi") != null);
+    try std.testing.expect(std.mem.find(u8, json, "uv pip install") == null);
+    try std.testing.expect(std.mem.find(u8, json, "pip install") == null);
 }
 
 test "plugin_query missing is empty findings" {
     try std.testing.expectEqual(@as(i32, 0), query_impl(0));
     const json = result_buf[0..result_nbytes];
     try std.testing.expect(jsonbuf.isValidJson(json));
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"findings\":[]") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "uv missing") != null);
+    try std.testing.expect(std.mem.find(u8, json, "\"findings\":[]") != null);
+    try std.testing.expect(std.mem.find(u8, json, "uv missing") != null);
 }
 
 // Seeds are what `uv tool list` prints: the tool rows with their leading `-`

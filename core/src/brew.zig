@@ -259,26 +259,26 @@ test "plugin_query present JSON comes from brew outdated fixture" {
     try std.testing.expectEqual(@as(i32, 0), query_impl(1));
     const json = result_buf[0..result_nbytes];
     try std.testing.expect(jsonbuf.isValidJson(json));
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"plugin\":\"brew\"") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"kind\":\"outdated\"") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "wget") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "1.21.4") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "1.24.5") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "visual-studio-code") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "brew-formula") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "brew-cask") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "brew upgrade wget") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "brew upgrade --cask visual-studio-code") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "brew uninstall") == null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "--greedy") == null);
+    try std.testing.expect(std.mem.find(u8, json, "\"plugin\":\"brew\"") != null);
+    try std.testing.expect(std.mem.find(u8, json, "\"kind\":\"outdated\"") != null);
+    try std.testing.expect(std.mem.find(u8, json, "wget") != null);
+    try std.testing.expect(std.mem.find(u8, json, "1.21.4") != null);
+    try std.testing.expect(std.mem.find(u8, json, "1.24.5") != null);
+    try std.testing.expect(std.mem.find(u8, json, "visual-studio-code") != null);
+    try std.testing.expect(std.mem.find(u8, json, "brew-formula") != null);
+    try std.testing.expect(std.mem.find(u8, json, "brew-cask") != null);
+    try std.testing.expect(std.mem.find(u8, json, "brew upgrade wget") != null);
+    try std.testing.expect(std.mem.find(u8, json, "brew upgrade --cask visual-studio-code") != null);
+    try std.testing.expect(std.mem.find(u8, json, "brew uninstall") == null);
+    try std.testing.expect(std.mem.find(u8, json, "--greedy") == null);
 }
 
 test "plugin_query missing is empty findings" {
     try std.testing.expectEqual(@as(i32, 0), query_impl(0));
     const json = result_buf[0..result_nbytes];
     try std.testing.expect(jsonbuf.isValidJson(json));
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"findings\":[]") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "brew missing") != null);
+    try std.testing.expect(std.mem.find(u8, json, "\"findings\":[]") != null);
+    try std.testing.expect(std.mem.find(u8, json, "brew missing") != null);
 }
 
 const sliceInside = fuzzsupport.sliceInside;

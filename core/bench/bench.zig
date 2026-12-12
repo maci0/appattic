@@ -1,27 +1,21 @@
 const std = @import("std");
-const linux = std.os.linux;
+const Io = std.Io;
 const listing = @import("./path_listing.zig");
 const jsonbuf = @import("./jsonbuf.zig");
 const jsonscan = @import("./jsonscan.zig");
 const apt = @import("./apt.zig");
 
-fn now() u64 {
-    var ts: linux.timespec = undefined;
-    _ = linux.clock_gettime(.MONOTONIC, &ts);
-    return @as(u64, @intCast(ts.sec)) * 1000000000 + @as(u64, @intCast(ts.nsec));
-}
-
 var sink: usize = 0;
 var list_text: []u8 = &.{};
 var apt_text: []u8 = &.{};
 
-fn bench(name: []const u8, iters: usize, f: *const fn () usize) void {
+fn bench(io: Io, name: []const u8, iters: usize, f: *const fn () usize) void {
     _ = f();
-    const t0 = now();
+    const t0 = Io.Clock.awake.now(io);
     var local: usize = 0;
     var i: usize = 0;
     while (i < iters) : (i += 1) local +%= f();
-    const ns = now() - t0;
+    const ns = t0.durationTo(Io.Clock.awake.now(io)).toNanoseconds();
     sink +%= local;
     std.debug.print("{s:28} {d:8} {d:12.1} {d}\n", .{ name, iters, @as(f64, @floatFromInt(ns)) / @as(f64, @floatFromInt(iters)), local });
 }
@@ -74,18 +68,18 @@ fn fJsonDeps() usize {
     return jsonscan.parseJsonDependencies(npm_json, &out);
 }
 
-pub fn main() void {
+pub fn main(init: std.process.Init) void {
     var list_buf: [512 * 1024]u8 = undefined;
     var apt_buf: [512 * 1024]u8 = undefined;
     list_text = rep(5000, &listingLine, &list_buf);
     apt_text = rep(5000, &aptLine, &apt_buf);
 
-    bench("zig_parse_listing", 10, &fListing);
-    bench("zig_is_system_name_miss", 20000, &fSysName);
-    bench("zig_is_system_name_hit", 20000, &fSysNameHit);
-    bench("zig_apt_upgradable", 10, &fApt);
-    bench("zig_json_str", 2000, &fJsonStr);
-    bench("zig_json_deps", 20, &fJsonDeps);
+    bench(init.io, "zig_parse_listing", 10, &fListing);
+    bench(init.io, "zig_is_system_name_miss", 20000, &fSysName);
+    bench(init.io, "zig_is_system_name_hit", 20000, &fSysNameHit);
+    bench(init.io, "zig_apt_upgradable", 10, &fApt);
+    bench(init.io, "zig_json_str", 2000, &fJsonStr);
+    bench(init.io, "zig_json_deps", 20, &fJsonDeps);
     std.debug.print("sink={d}\n", .{sink});
 }
 

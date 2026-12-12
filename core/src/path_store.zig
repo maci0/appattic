@@ -33,7 +33,7 @@ pub fn isHomeRoot(path: []const u8) bool {
 }
 
 pub fn basenameOf(path: []const u8) []const u8 {
-    if (std.mem.lastIndexOfScalar(u8, path, '/')) |i| return path[i + 1 ..];
+    if (std.mem.findScalarLast(u8, path, '/')) |i| return path[i + 1 ..];
     return path;
 }
 
@@ -244,7 +244,7 @@ fn fuzzListingNames(_: void, smith: *std.testing.Smith) !void {
     // boundary, so the one entry `we\nird` came back as the two safe names
     // `we` and `ird`, and both became rows.
     for (names[0..kept]) |name| {
-        try std.testing.expect(std.mem.indexOfScalar(u8, name, '\n') == null);
+        try std.testing.expect(std.mem.findScalar(u8, name, '\n') == null);
         try std.testing.expect(sliceInside(&raw, name));
         // The reader is the only gate between a name and a command, so it
         // keeps the identifier the rest of the core gates on.

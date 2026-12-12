@@ -35,15 +35,12 @@ pub fn parseGemOutdated(text: []const u8, out: []GemOutdated) usize {
         const line = std.mem.trim(u8, raw, " \t\r");
         if (line.len == 0) continue;
         if (line[0] == '*') continue;
-        const open = std.mem.indexOf(u8, line, " (") orelse continue;
-        const name = line[0..open];
+        const name, const versions = std.mem.cut(u8, line, " (") orelse continue;
         if (!jsonbuf.isSafeCmdIdent(name)) continue;
-        const rest = line[open + 2 ..];
-        const lt = std.mem.indexOf(u8, rest, " < ") orelse continue;
-        const current = std.mem.trim(u8, rest[0..lt], " \t");
-        const after = rest[lt + 3 ..];
-        const close = std.mem.indexOfScalar(u8, after, ')') orelse continue;
-        const latest = std.mem.trim(u8, after[0..close], " \t");
+        const current_raw, const after = std.mem.cut(u8, versions, " < ") orelse continue;
+        const latest_raw, _ = std.mem.cutScalar(u8, after, ')') orelse continue;
+        const current = std.mem.trim(u8, current_raw, " \t");
+        const latest = std.mem.trim(u8, latest_raw, " \t");
         if (current.len == 0 or latest.len == 0) continue;
         out[n] = .{ .name = name, .current = current, .latest = latest };
         n += 1;
@@ -121,24 +118,24 @@ test "plugin_query present JSON comes from gem outdated fixture" {
     try std.testing.expectEqual(@as(i32, 0), query_impl(1));
     const json = result_buf[0..result_nbytes];
     try std.testing.expect(jsonbuf.isValidJson(json));
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"plugin\":\"gem\"") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"kind\":\"outdated\"") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "sass") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "3.7.4") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "3.7.5") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "nokogiri") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "gem update sass") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"updatable\":false") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"script\":null") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "gem uninstall") == null);
+    try std.testing.expect(std.mem.find(u8, json, "\"plugin\":\"gem\"") != null);
+    try std.testing.expect(std.mem.find(u8, json, "\"kind\":\"outdated\"") != null);
+    try std.testing.expect(std.mem.find(u8, json, "sass") != null);
+    try std.testing.expect(std.mem.find(u8, json, "3.7.4") != null);
+    try std.testing.expect(std.mem.find(u8, json, "3.7.5") != null);
+    try std.testing.expect(std.mem.find(u8, json, "nokogiri") != null);
+    try std.testing.expect(std.mem.find(u8, json, "gem update sass") != null);
+    try std.testing.expect(std.mem.find(u8, json, "\"updatable\":false") != null);
+    try std.testing.expect(std.mem.find(u8, json, "\"script\":null") != null);
+    try std.testing.expect(std.mem.find(u8, json, "gem uninstall") == null);
 }
 
 test "plugin_query missing is empty findings" {
     try std.testing.expectEqual(@as(i32, 0), query_impl(0));
     const json = result_buf[0..result_nbytes];
     try std.testing.expect(jsonbuf.isValidJson(json));
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"findings\":[]") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "gem missing") != null);
+    try std.testing.expect(std.mem.find(u8, json, "\"findings\":[]") != null);
+    try std.testing.expect(std.mem.find(u8, json, "gem missing") != null);
 }
 
 // `gem outdated` rows are `name (current < latest)`, and the `*` marks a row
@@ -188,7 +185,7 @@ fn fuzzGemOutdated(_: void, smith: *std.testing.Smith) !void {
         // neither keeps the bracket framing.
         try std.testing.expect(h.current.len > 0);
         try std.testing.expect(h.latest.len > 0);
-        try std.testing.expect(std.mem.indexOfScalar(u8, h.name, '(') == null);
-        try std.testing.expect(std.mem.indexOfScalar(u8, h.name, ' ') == null);
+        try std.testing.expect(std.mem.findScalar(u8, h.name, '(') == null);
+        try std.testing.expect(std.mem.findScalar(u8, h.name, ' ') == null);
     }
 }

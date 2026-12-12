@@ -113,26 +113,26 @@ test "plugin_query present JSON comes from npm ls -g fixture" {
     try std.testing.expectEqual(@as(i32, 0), query_impl(1));
     const json = result_buf[0..result_nbytes];
     try std.testing.expect(jsonbuf.isValidJson(json));
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"plugin\":\"npm\"") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"kind\":\"global\"") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "typescript") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "5.4.5") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "prettier") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "npm -g uninstall typescript") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "if npm ls -g --depth=0 | grep -qF -- typescript@; then npm -g uninstall typescript; fi") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"kind\":\"outdated\"") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"updatable\":false") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "5.5.0") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "npm install") == null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "package.json") == null);
+    try std.testing.expect(std.mem.find(u8, json, "\"plugin\":\"npm\"") != null);
+    try std.testing.expect(std.mem.find(u8, json, "\"kind\":\"global\"") != null);
+    try std.testing.expect(std.mem.find(u8, json, "typescript") != null);
+    try std.testing.expect(std.mem.find(u8, json, "5.4.5") != null);
+    try std.testing.expect(std.mem.find(u8, json, "prettier") != null);
+    try std.testing.expect(std.mem.find(u8, json, "npm -g uninstall typescript") != null);
+    try std.testing.expect(std.mem.find(u8, json, "if npm ls -g --depth=0 | grep -qF -- typescript@; then npm -g uninstall typescript; fi") != null);
+    try std.testing.expect(std.mem.find(u8, json, "\"kind\":\"outdated\"") != null);
+    try std.testing.expect(std.mem.find(u8, json, "\"updatable\":false") != null);
+    try std.testing.expect(std.mem.find(u8, json, "5.5.0") != null);
+    try std.testing.expect(std.mem.find(u8, json, "npm install") == null);
+    try std.testing.expect(std.mem.find(u8, json, "package.json") == null);
 }
 
 test "plugin_query missing is empty findings" {
     try std.testing.expectEqual(@as(i32, 0), query_impl(0));
     const json = result_buf[0..result_nbytes];
     try std.testing.expect(jsonbuf.isValidJson(json));
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"findings\":[]") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "npm missing") != null);
+    try std.testing.expect(std.mem.find(u8, json, "\"findings\":[]") != null);
+    try std.testing.expect(std.mem.find(u8, json, "npm missing") != null);
 }
 
 const fuzz_deps_object = fuzzsupport.packFuzzSlice(
@@ -236,7 +236,7 @@ fn fuzzNpmRender(_: void, smith: *std.testing.Smith) !void {
 
     // Shrinking is recorded, not silent: a list that lost rows names the loss.
     if (n < parsed_deps or n_out < parsed_out) {
-        try std.testing.expect(std.mem.indexOf(u8, json, "\"note\":\"") != null);
+        try std.testing.expect(std.mem.find(u8, json, "\"note\":\"") != null);
     }
 
     // Every name the document carries came through the parser's own gate, so

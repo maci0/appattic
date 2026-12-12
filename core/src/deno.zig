@@ -80,7 +80,7 @@ const presence_check = "test -e " ++ path_store.home_sentinel ++ "/.deno/bin/";
 // rather than assumed: without it `ls` prints the entry holding a newline as
 // two lines and `parseDenoGlobalList` accepts both halves as two removals.
 test "the deno listing asks ls to escape the names" {
-    try std.testing.expect(std.mem.indexOf(u8, query_cmd, "ls -1b ") != null);
+    try std.testing.expect(std.mem.find(u8, query_cmd, "ls -1b ") != null);
     try std.testing.expect(std.mem.endsWith(u8, query_cmd, "/.deno/bin"));
 }
 
@@ -196,29 +196,29 @@ test "plugin_query present JSON comes from deno bin listing fixture" {
     try std.testing.expectEqual(@as(i32, 0), query_impl(1));
     const json = result_buf[0..result_nbytes];
     try std.testing.expect(jsonbuf.isValidJson(json));
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"plugin\":\"deno\"") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "file_server") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "deployctl") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "deno uninstall --global file_server") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "if test -e " ++ path_store.home_sentinel ++ "/.deno/bin/file_server; then deno uninstall --global file_server; fi") != null);
+    try std.testing.expect(std.mem.find(u8, json, "\"plugin\":\"deno\"") != null);
+    try std.testing.expect(std.mem.find(u8, json, "file_server") != null);
+    try std.testing.expect(std.mem.find(u8, json, "deployctl") != null);
+    try std.testing.expect(std.mem.find(u8, json, "deno uninstall --global file_server") != null);
+    try std.testing.expect(std.mem.find(u8, json, "if test -e " ++ path_store.home_sentinel ++ "/.deno/bin/file_server; then deno uninstall --global file_server; fi") != null);
     // The guard runs in a generated `/bin/sh` script, which performs no tilde
     // expansion: `test -e ~/.deno/bin/name` tests a directory named `~` under
     // the working directory, never finds it, and skips the removal on every
     // run. Only the sentinel, which the embedder expands to the account's real
     // home, survives that. The dialog body still spells the directory the way a
     // person reads it; this is about the shell line.
-    try std.testing.expect(std.mem.indexOf(u8, json, "test -e ~") == null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "; then deno uninstall --global ~") == null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"name\":\"deno\"") == null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "deno install") == null);
+    try std.testing.expect(std.mem.find(u8, json, "test -e ~") == null);
+    try std.testing.expect(std.mem.find(u8, json, "; then deno uninstall --global ~") == null);
+    try std.testing.expect(std.mem.find(u8, json, "\"name\":\"deno\"") == null);
+    try std.testing.expect(std.mem.find(u8, json, "deno install") == null);
 }
 
 test "plugin_query missing is empty findings" {
     try std.testing.expectEqual(@as(i32, 0), query_impl(0));
     const json = result_buf[0..result_nbytes];
     try std.testing.expect(jsonbuf.isValidJson(json));
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"findings\":[]") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "deno missing") != null);
+    try std.testing.expect(std.mem.find(u8, json, "\"findings\":[]") != null);
+    try std.testing.expect(std.mem.find(u8, json, "deno missing") != null);
 }
 
 // `ls -1b ~/.deno/bin` prints one entry per line, each a full path whose last
@@ -282,7 +282,7 @@ fn fuzzDenoGlobalList(_: void, smith: *std.testing.Smith) !void {
         try std.testing.expect(h.name.len > 0);
         // `basenameOf` keeps what follows the last separator, so no reported
         // name carries a path, and the runtime never becomes a finding.
-        try std.testing.expect(std.mem.indexOfScalar(u8, h.name, '/') == null);
+        try std.testing.expect(std.mem.findScalar(u8, h.name, '/') == null);
         try std.testing.expect(!std.mem.eql(u8, h.name, "deno"));
         try std.testing.expect(!std.mem.eql(u8, h.name, "deno.exe"));
     }

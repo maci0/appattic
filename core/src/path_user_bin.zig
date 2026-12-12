@@ -173,20 +173,20 @@ test "findBrokenLinks reports dangling symlink only" {
 test "plugin_query present JSON uses symlink orphaned fields" {
     try std.testing.expectEqual(@as(i32, 0), query_impl(1));
     const json = resultSlice();
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"plugin\":\"path-user-bin\"") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"kind\":\"symlink\"") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"status\":\"orphaned\"") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "/home/user/.local/bin/gone-app") != null);
+    try std.testing.expect(std.mem.find(u8, json, "\"plugin\":\"path-user-bin\"") != null);
+    try std.testing.expect(std.mem.find(u8, json, "\"kind\":\"symlink\"") != null);
+    try std.testing.expect(std.mem.find(u8, json, "\"status\":\"orphaned\"") != null);
+    try std.testing.expect(std.mem.find(u8, json, "/home/user/.local/bin/gone-app") != null);
     // `rm -f`, not `rm`: the script runs under `set -e`, so a bare `rm` on a
     // link a previous run already took away exits nonzero there and stops
     // every line below it. The same shape path_shadow.zig writes.
-    try std.testing.expect(std.mem.indexOf(u8, json, "rm -f /home/user/.local/bin/gone-app") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "rm -rf") == null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "dconf") == null);
+    try std.testing.expect(std.mem.find(u8, json, "rm -f /home/user/.local/bin/gone-app") != null);
+    try std.testing.expect(std.mem.find(u8, json, "rm -rf") == null);
+    try std.testing.expect(std.mem.find(u8, json, "dconf") == null);
 }
 
 test "plugin_query missing is empty findings" {
     try std.testing.expectEqual(@as(i32, 0), query_impl(0));
     const json = resultSlice();
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"findings\":[]") != null);
+    try std.testing.expect(std.mem.find(u8, json, "\"findings\":[]") != null);
 }

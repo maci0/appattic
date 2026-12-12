@@ -379,48 +379,48 @@ test "plugin_query docker JSON comes from dangling images volumes ps fixtures" {
     try std.testing.expectEqual(@as(i32, 0), query_impl(1));
     const json = result_buf[0..result_nbytes];
     try std.testing.expect(jsonbuf.isValidJson(json));
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"plugin\":\"container-runtime\"") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"engine\":\"docker\"") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "dangling-image") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "a1b2c3d4e5f6") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "b9e8d7c6b5a4") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "orphvol") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "leftover_data") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "c0ffee123456") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"name\":\"web\"") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "docker rmi a1b2c3d4e5f6") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "docker volume rm orphvol") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "docker rm c0ffee123456") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"kind\":\"build-cache\"") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"command\":null") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "idleDays") == null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "unused-image") == null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "abandoned-compose") == null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "system prune") == null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "rmi -f") == null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "volume prune") == null);
+    try std.testing.expect(std.mem.find(u8, json, "\"plugin\":\"container-runtime\"") != null);
+    try std.testing.expect(std.mem.find(u8, json, "\"engine\":\"docker\"") != null);
+    try std.testing.expect(std.mem.find(u8, json, "dangling-image") != null);
+    try std.testing.expect(std.mem.find(u8, json, "a1b2c3d4e5f6") != null);
+    try std.testing.expect(std.mem.find(u8, json, "b9e8d7c6b5a4") != null);
+    try std.testing.expect(std.mem.find(u8, json, "orphvol") != null);
+    try std.testing.expect(std.mem.find(u8, json, "leftover_data") != null);
+    try std.testing.expect(std.mem.find(u8, json, "c0ffee123456") != null);
+    try std.testing.expect(std.mem.find(u8, json, "\"name\":\"web\"") != null);
+    try std.testing.expect(std.mem.find(u8, json, "docker rmi a1b2c3d4e5f6") != null);
+    try std.testing.expect(std.mem.find(u8, json, "docker volume rm orphvol") != null);
+    try std.testing.expect(std.mem.find(u8, json, "docker rm c0ffee123456") != null);
+    try std.testing.expect(std.mem.find(u8, json, "\"kind\":\"build-cache\"") != null);
+    try std.testing.expect(std.mem.find(u8, json, "\"command\":null") != null);
+    try std.testing.expect(std.mem.find(u8, json, "idleDays") == null);
+    try std.testing.expect(std.mem.find(u8, json, "unused-image") == null);
+    try std.testing.expect(std.mem.find(u8, json, "abandoned-compose") == null);
+    try std.testing.expect(std.mem.find(u8, json, "system prune") == null);
+    try std.testing.expect(std.mem.find(u8, json, "rmi -f") == null);
+    try std.testing.expect(std.mem.find(u8, json, "volume prune") == null);
 }
 
 test "plugin_query podman JSON uses podman named commands" {
     try std.testing.expectEqual(@as(i32, 0), query_impl(2));
     const json = result_buf[0..result_nbytes];
     try std.testing.expect(jsonbuf.isValidJson(json));
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"engine\":\"podman\"") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "podman rmi a1b2c3d4e5f6") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "podman volume rm orphvol") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "podman rm c0ffee123456") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "docker rmi") == null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "system prune") == null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "abandoned-pod") == null);
+    try std.testing.expect(std.mem.find(u8, json, "\"engine\":\"podman\"") != null);
+    try std.testing.expect(std.mem.find(u8, json, "podman rmi a1b2c3d4e5f6") != null);
+    try std.testing.expect(std.mem.find(u8, json, "podman volume rm orphvol") != null);
+    try std.testing.expect(std.mem.find(u8, json, "podman rm c0ffee123456") != null);
+    try std.testing.expect(std.mem.find(u8, json, "docker rmi") == null);
+    try std.testing.expect(std.mem.find(u8, json, "system prune") == null);
+    try std.testing.expect(std.mem.find(u8, json, "abandoned-pod") == null);
 }
 
 test "plugin_query missing is empty findings" {
     try std.testing.expectEqual(@as(i32, 0), query_impl(0));
     const json = result_buf[0..result_nbytes];
     try std.testing.expect(jsonbuf.isValidJson(json));
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"findings\":[]") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "no container engine") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "system prune") == null);
+    try std.testing.expect(std.mem.find(u8, json, "\"findings\":[]") != null);
+    try std.testing.expect(std.mem.find(u8, json, "no container engine") != null);
+    try std.testing.expect(std.mem.find(u8, json, "system prune") == null);
 }
 
 // The script runs under `set -e`, and the engine exits nonzero when asked to
@@ -430,17 +430,17 @@ test "plugin_query missing is empty findings" {
 test "every removal asks the engine before it removes, so a rerun skips" {
     try std.testing.expectEqual(@as(i32, 0), query_impl(1));
     const docker_json = result_buf[0..result_nbytes];
-    try std.testing.expect(std.mem.indexOf(
+    try std.testing.expect(std.mem.find(
         u8,
         docker_json,
         "if docker image inspect a1b2c3d4e5f6; then docker rmi a1b2c3d4e5f6; fi",
     ) != null);
-    try std.testing.expect(std.mem.indexOf(
+    try std.testing.expect(std.mem.find(
         u8,
         docker_json,
         "if docker volume inspect orphvol; then docker volume rm orphvol; fi",
     ) != null);
-    try std.testing.expect(std.mem.indexOf(
+    try std.testing.expect(std.mem.find(
         u8,
         docker_json,
         "if docker container inspect c0ffee123456; then docker rm c0ffee123456; fi",
@@ -448,17 +448,17 @@ test "every removal asks the engine before it removes, so a rerun skips" {
 
     try std.testing.expectEqual(@as(i32, 0), query_impl(2));
     const podman_json = result_buf[0..result_nbytes];
-    try std.testing.expect(std.mem.indexOf(
+    try std.testing.expect(std.mem.find(
         u8,
         podman_json,
         "if podman image inspect a1b2c3d4e5f6; then podman rmi a1b2c3d4e5f6; fi",
     ) != null);
-    try std.testing.expect(std.mem.indexOf(
+    try std.testing.expect(std.mem.find(
         u8,
         podman_json,
         "if podman volume inspect orphvol; then podman volume rm orphvol; fi",
     ) != null);
-    try std.testing.expect(std.mem.indexOf(
+    try std.testing.expect(std.mem.find(
         u8,
         podman_json,
         "if podman container inspect c0ffee123456; then podman rm c0ffee123456; fi",

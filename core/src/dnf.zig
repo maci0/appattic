@@ -107,7 +107,7 @@ pub fn parseDnfUnneeded(text: []const u8, out: []DnfOrphan) usize {
 }
 
 fn managerFromCmd(cmd: []const u8) []const u8 {
-    if (std.mem.startsWith(u8, cmd, "yum") or std.mem.indexOf(u8, cmd, "/yum ") != null) return "yum";
+    if (std.mem.startsWith(u8, cmd, "yum") or std.mem.find(u8, cmd, "/yum ") != null) return "yum";
     return "dnf";
 }
 
@@ -237,32 +237,32 @@ test "plugin_query present JSON comes from dnf repoquery --unneeded fixture" {
     try std.testing.expectEqual(@as(i32, 0), query_impl(1));
     const json = result_buf[0..result_nbytes];
     try std.testing.expect(jsonbuf.isValidJson(json));
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"plugin\":\"dnf\"") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "libfoo") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "python3-bar") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "dnf remove -y libfoo") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "if rpm -q libfoo; then dnf remove -y libfoo; fi") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "dnf leaves") == null);
+    try std.testing.expect(std.mem.find(u8, json, "\"plugin\":\"dnf\"") != null);
+    try std.testing.expect(std.mem.find(u8, json, "libfoo") != null);
+    try std.testing.expect(std.mem.find(u8, json, "python3-bar") != null);
+    try std.testing.expect(std.mem.find(u8, json, "dnf remove -y libfoo") != null);
+    try std.testing.expect(std.mem.find(u8, json, "if rpm -q libfoo; then dnf remove -y libfoo; fi") != null);
+    try std.testing.expect(std.mem.find(u8, json, "dnf leaves") == null);
 }
 
 test "plugin_query missing is empty findings" {
     try std.testing.expectEqual(@as(i32, 0), query_impl(0));
     const json = result_buf[0..result_nbytes];
     try std.testing.expect(jsonbuf.isValidJson(json));
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"findings\":[]") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "dnf missing") != null);
+    try std.testing.expect(std.mem.find(u8, json, "\"findings\":[]") != null);
+    try std.testing.expect(std.mem.find(u8, json, "dnf missing") != null);
 }
 
 test "plugin_query present JSON includes dnf list --upgrades outdated" {
     try std.testing.expectEqual(@as(i32, 0), query_impl(1));
     const json = result_buf[0..result_nbytes];
     try std.testing.expect(jsonbuf.isValidJson(json));
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"kind\":\"outdated\"") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"name\":\"git\"") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "2.45.1-1.fc40") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "dnf upgrade -y git") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"updatable\":true") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "dnf leaves") == null);
+    try std.testing.expect(std.mem.find(u8, json, "\"kind\":\"outdated\"") != null);
+    try std.testing.expect(std.mem.find(u8, json, "\"name\":\"git\"") != null);
+    try std.testing.expect(std.mem.find(u8, json, "2.45.1-1.fc40") != null);
+    try std.testing.expect(std.mem.find(u8, json, "dnf upgrade -y git") != null);
+    try std.testing.expect(std.mem.find(u8, json, "\"updatable\":true") != null);
+    try std.testing.expect(std.mem.find(u8, json, "dnf leaves") == null);
 }
 
 test "parseDnfUpgrades strips arch skips headers" {

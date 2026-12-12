@@ -38,7 +38,7 @@ pub const Spec = struct {
 /// this is the rule it checks, exposed so the table and the check cannot
 /// drift apart.
 pub fn rootIsWellFormed(root: []const u8) bool {
-    return pstore.isHomeRoot(root) and std.mem.indexOfAny(u8, root, " \t") == null;
+    return pstore.isHomeRoot(root) and std.mem.findAny(u8, root, " \t") == null;
 }
 
 /// Every spec-only path plugin in one table: the roots differ, the code does
@@ -283,7 +283,7 @@ pub fn isSystemLeftoverName(name: []const u8) bool {
         if (n.len == 4 or isAllDigits(n[4..])) return true;
     }
     if (n.len > 6 and std.ascii.eqlIgnoreCase(n[0..6], "gnome-")) {
-        if (std.mem.lastIndexOfScalar(u8, n, '-')) |dash| {
+        if (std.mem.findScalarLast(u8, n, '-')) |dash| {
             if (isAllDigits(n[dash + 1 ..])) return true;
         }
     }
@@ -816,8 +816,8 @@ test "render keeps a large leftover list" {
         hits[i] = .{ .name = n, .path = p };
     }
     try std.testing.expect(renderRows(spec, &hits));
-    try std.testing.expect(std.mem.indexOf(u8, resultSlice(), "app-00") != null);
-    try std.testing.expect(std.mem.indexOf(u8, resultSlice(), "app-79") != null);
+    try std.testing.expect(std.mem.find(u8, resultSlice(), "app-00") != null);
+    try std.testing.expect(std.mem.find(u8, resultSlice(), "app-79") != null);
 }
 
 test "parseListing skips system names even without keep" {
@@ -882,14 +882,14 @@ test "parseListing home-dot allowlist skips .config and shell rc" {
 pub fn expectSpecBinds(comptime spec: Spec) !void {
     try std.testing.expectEqual(@as(i32, 0), query(spec, 1));
     const json = resultSlice();
-    try std.testing.expect(std.mem.indexOf(u8, json, spec.id) != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, spec.root) != null);
+    try std.testing.expect(std.mem.find(u8, json, spec.id) != null);
+    try std.testing.expect(std.mem.find(u8, json, spec.root) != null);
     // The fixture feeds `ls -1b` or `ls -1Ab` per spec; both list leftovers.
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"findings\":[]") == null);
+    try std.testing.expect(std.mem.find(u8, json, "\"findings\":[]") == null);
     // `keep` names are not leftovers for any of these roots.
-    try std.testing.expect(std.mem.indexOf(u8, json, "dconf") == null);
+    try std.testing.expect(std.mem.find(u8, json, "dconf") == null);
     try std.testing.expectEqual(@as(i32, 0), query(spec, 0));
-    try std.testing.expect(std.mem.indexOf(u8, resultSlice(), "\"findings\":[]") != null);
+    try std.testing.expect(std.mem.find(u8, resultSlice(), "\"findings\":[]") != null);
 }
 
 test "every spec-only path plugin binds, filters and reports" {
@@ -898,10 +898,10 @@ test "every spec-only path plugin binds, filters and reports" {
     const dot = comptime specById("path-home-dot");
     try std.testing.expectEqual(@as(i32, 0), query(dot, 1));
     const json = resultSlice();
-    try std.testing.expect(std.mem.indexOf(u8, json, "/home/user/.mozilla") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "/home/user/.wine") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, ".bashrc") == null);
-    try std.testing.expect(std.mem.indexOf(u8, json, ".config") == null);
+    try std.testing.expect(std.mem.find(u8, json, "/home/user/.mozilla") != null);
+    try std.testing.expect(std.mem.find(u8, json, "/home/user/.wine") != null);
+    try std.testing.expect(std.mem.find(u8, json, ".bashrc") == null);
+    try std.testing.expect(std.mem.find(u8, json, ".config") == null);
 }
 
 const sliceInside = fuzzsupport.sliceInside;
