@@ -37,6 +37,11 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="3.8.0" date="2026-12-12">
+      <description>
+        <p>AppAttic has new vector logos and program icons. Source builds and Linux packages use Zig 0.17.1 for the scan core. The Flatpak build now includes the C and Qt test sources and stops at the first build failure.</p>
+      </description>
+    </release>
     <release version="3.7.1" date="2026-11-13">
       <description>
         <p>Documentation is shorter and reorganized. Setup, scanner differences, confirmation settings, privacy, state recovery, and release procedures now match the current implementation. The macOS UI requires a separate Swift 6 build outside the pinned workflow. Swift action scripts use a fixed system and Homebrew PATH; Qt scripts still search user tool directories.</p>
