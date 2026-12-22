@@ -253,8 +253,11 @@ final class ScannerViewModel: ObservableObject {
             let before = scanFingerprint(clock: clock)
             let now = Date()
             let result = runFullScan(includeSystem: includeSystem, now: now, clock: clock) { msg in
+                // The library indents sub-steps for the CLI ("  · listing…");
+                // the window shows the line on its own, so the bullet goes.
+                let line = msg.drop { $0 == " " || $0 == "·" }
                 DispatchQueue.main.async {
-                    vm.progressMessage = msg
+                    vm.progressMessage = String(line)
                 }
             }
             let after = scanFingerprint(clock: clock)

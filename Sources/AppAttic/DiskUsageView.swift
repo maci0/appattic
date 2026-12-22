@@ -1,9 +1,7 @@
+import AppAtticScan
+import AppKit
 import Foundation
 import SwiftUI
-import AppAtticScan
-#if canImport(AppKit)
-import AppKit
-#endif
 
 struct DiskUsageView: View {
     @ViewState private var volumes: [DiskVolume] = listDiskVolumes()
@@ -42,135 +40,274 @@ struct DiskUsageView: View {
         }
     }
 
+    /// Rows drawn per folder. The cap keeps a folder with thousands of entries
+    /// from building thousands of views, but a silent cut reads as the whole
+    /// folder, so the rest are counted in a closing row.
+    private static let maxRowsPerFolder = 40
+
+    /// One outline row: a folder or file, or the closing "N more" row of a
+    /// capped folder. Children are built when the outline expands a row, so a
+    /// deep tree costs only what is on screen.
+    private struct DiskRow: Identifiable {
+        let id: String
+        let node: DiskUsageNode?
+        let hiddenCount: Int
+        let parentPath: String
+        let expanded: Set<String>
+
+        static func of(_ node: DiskUsageNode, expanded: Set<String>) -> DiskRow {
+            DiskRow(id: node.path, node: node, hiddenCount: 0, parentPath: "", expanded: expanded)
+        }
+
+        var children: [DiskRow]? {
+            guard let node, !node.children.isEmpty else { return nil }
+            let limit = expanded.contains(node.path) ? node.children.count : DiskUsageView.maxRowsPerFolder
+            var rows = node.children.prefix(limit).map { DiskRow.of($0, expanded: expanded) }
+            let hidden = node.children.count - rows.count
+            if hidden > 0 {
+                rows.append(DiskRow(
+                    id: DiskRow.moreID(node.path), node: nil, hiddenCount: hidden,
+                    parentPath: node.path, expanded: expanded))
+            }
+            return rows
+        }
+
+        static func moreID(_ parent: String) -> String { "\u{0}more:" + parent }
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: Metrics.sm) {
+        Group {
+            if scanning && root == nil {
+                EmptyStateView(
+                    symbol: "internaldrive",
+                    title: "Measuring",
+                    detail: status.isEmpty ? "Scanning…" : status,
+                    actionTitle: "Stop"
+                ) {
+                    stopScan()
+                }
+            } else if let root {
+                tree(root)
+            } else {
+                devices
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .safeAreaInset(edge: .top, spacing: 0) { scanBar }
+        .alert(trashConfirmTitle, isPresented: trashConfirmBinding) {
+            Button("Cancel", role: .cancel) { pendingTrash = nil }
+            Button("Move to Trash", role: .destructive) {
+                if let node = pendingTrash { trash(node) }
+                pendingTrash = nil
+            }
+        }
+    }
+
+    private var scanBar: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
                 Button("Scan Home") { scan(FileManager.default.homeDirectoryForCurrentUser.path) }
                     .disabled(scanning)
                 Button("Scan File System") { scan("/") }
                     .disabled(scanning)
+                TextField("Folder path", text: $path)
+                    .textFieldStyle(.roundedBorder)
+                    .onSubmit { if !scanning && !path.isEmpty { scan(path) } }
                 Button("Scan Path") { scan(path) }
                     .disabled(scanning || path.isEmpty)
-                TextField("Folder path", text: $path)
-                    .accessibilityLabel("Folder path")
-                Spacer()
             }
-            .padding(Metrics.lg)
-            .padding(Metrics.sm)
-            HRule()
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
             // A rescan (after a Trash, or a second root) keeps the tree on
             // screen under a progress line. Replacing the page with one line
             // of text took away the result the user was reading, and left a
             // blank pane with no way back.
-            if scanning {
-                HStack {
+            if scanning && root != nil {
+                HStack(spacing: 8) {
+                    ProgressView()
+                        .controlSize(.small)
                     Text(status.isEmpty ? "Scanning…" : status)
-                        .font(.system(size: TypeScale.body))
-                        .foregroundColor(Color.appDim)
-                        .accessibilityLabel(status.isEmpty ? "Scanning…" : status)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
                     Spacer()
                     Button("Stop") { stopScan() }
                 }
-                .padding(.horizontal, Metrics.lg)
-                .padding(.vertical, Metrics.sm)
-                HRule()
+                .padding(.horizontal, 16)
+                .padding(.bottom, 10)
+                .accessibilityElement(children: .combine)
             }
-            if scanning && root == nil {
-                Spacer()
-            } else if let root {
-                HStack {
-                    Button("Devices") {
-                        self.root = nil
-                        self.selected = nil
-                    }
-                    Text(root.path)
-                        .font(.system(size: TypeScale.body))
-                    Spacer()
-                    Text(humanSize(root.metric(allocatedSize: true)))
-                        .font(.system(size: TypeScale.body))
-                        .foregroundColor(Color.appDim)
-                }
-                .padding(Metrics.lg)
-                .padding(Metrics.sm)
-                HRule()
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 0) {
-                        diskRows(root, depth: 0)
-                    }
-                    .padding(Metrics.lg)
-                    .padding(Metrics.sm)
-                }
-                HRule()
-                HStack {
-                    if let selected {
-                        Button("Open") {
-                            let url = URL(fileURLWithPath: selected.isDir ? selected.path : (selected.path as NSString).deletingLastPathComponent)
-                            #if os(macOS)
-                            NSWorkspace.shared.open(url)
-                            #endif
-                        }
-                        // The tree under them is the one being replaced by the
-                        // running scan, so acting on a row now would act on a
-                        // result the window is about to redraw.
-                        .disabled(scanning)
-                        Button("Move to Trash") {
-                            guard selected.path != root.path else { return }
-                            pendingTrash = selected
-                        }
-                        .disabled(scanning || selected.path == root.path)
-                    }
-                    Spacer()
-                    Text(status)
-                        .font(.system(size: TypeScale.small))
-                        .foregroundColor(Color.appDim)
-                }
-                .padding(Metrics.lg)
-                .padding(Metrics.sm)
-            } else {
-                if let failure = diskDevicesStatus(status: status, scanning: scanning, hasRoot: false) {
-                    Text(failure)
-                        .font(.system(size: TypeScale.body))
-                        .foregroundColor(Color.appRed)
-                        .padding(Metrics.lg)
-                        .padding(Metrics.sm)
-                    HRule()
-                }
-                Text("Devices")
-                    .font(.system(size: TypeScale.title, weight: .semibold))
-                    .padding(Metrics.lg)
-                    .padding(Metrics.md)
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 0) {
-                        ForEach(Array(volumes.enumerated()), id: \.offset) { _, vol in
-                            Button(action: { scan(vol.rootPath) }) {
-                                HStack {
-                                    Text(vol.name)
-                                        .font(.system(size: TypeScale.body))
-                                        .foregroundColor(Color.appText)
-                                    Spacer()
-                                    Text(vol.rootPath)
-                                        .font(.system(size: TypeScale.small))
-                                        .foregroundColor(Color.appDim)
-                                    Text(humanSize(vol.bytesTotal))
-                                        .font(.system(size: TypeScale.small))
-                                        .foregroundColor(Color.appDim)
-                                        .frame(width: 72, alignment: .trailing)
-                                }
-                                .padding(Metrics.sm)
-                            }
-                            HRule()
-                        }
-                    }
-                    .padding(Metrics.lg)
-                }
-            }
+            Divider()
         }
-        .alert(trashConfirmTitle, isPresented: trashConfirmBinding) {
-            Button("Cancel") { pendingTrash = nil }
-            Button("Move to Trash") {
-                if let node = pendingTrash { trash(node) }
-                pendingTrash = nil
+        .background(.bar)
+    }
+
+    private func tree(_ root: DiskUsageNode) -> some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                Button {
+                    self.root = nil
+                    self.selected = nil
+                } label: {
+                    Label("Devices", systemImage: "chevron.left")
+                }
+                .buttonStyle(.borderless)
+                Text(root.path)
+                    .font(.headline)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Spacer()
+                Text(humanSize(root.metric(allocatedSize: true)))
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
             }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            List(selection: rowSelection(root)) {
+                OutlineGroup(DiskRow.of(root, expanded: expandedFolders).children ?? [], children: \.children) { row in
+                    diskRow(row)
+                }
+            }
+            .listStyle(.inset(alternatesRowBackgrounds: true))
+            Divider()
+            HStack(spacing: 8) {
+                if let selected {
+                    Button("Show in Finder") {
+                        NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: selected.path)])
+                    }
+                    // The tree under them is the one being replaced by the
+                    // running scan, so acting on a row now would act on a
+                    // result the window is about to redraw.
+                    .disabled(scanning)
+                    Button("Move to Trash…") {
+                        guard selected.path != root.path else { return }
+                        pendingTrash = selected
+                    }
+                    .disabled(scanning || selected.path == root.path)
+                }
+                Spacer()
+                Text(scanning ? "" : status)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .background(.bar)
+        }
+    }
+
+    /// The outline selects by path. A "N more" row is not a selection: picking
+    /// it shows the rest of that folder.
+    private func rowSelection(_ root: DiskUsageNode) -> Binding<String?> {
+        Binding(
+            get: { selected?.path },
+            set: { id in
+                guard let id else {
+                    selected = nil
+                    return
+                }
+                let morePrefix = DiskRow.moreID("")
+                if id.hasPrefix(morePrefix) {
+                    expandedFolders.insert(String(id.dropFirst(morePrefix.count)))
+                    return
+                }
+                selected = findNode(root, path: id)
+            }
+        )
+    }
+
+    /// Descends only through the child whose path is a prefix of the target,
+    /// so a click costs the depth of the row, not the size of the tree.
+    private func findNode(_ node: DiskUsageNode, path: String) -> DiskUsageNode? {
+        var current = node
+        while current.path != path {
+            guard let next = current.children.first(where: {
+                path == $0.path || path.hasPrefix($0.path.hasSuffix("/") ? $0.path : $0.path + "/")
+            }) else { return nil }
+            current = next
+        }
+        return current
+    }
+
+    @ViewBuilder
+    private func diskRow(_ row: DiskRow) -> some View {
+        if let node = row.node {
+            HStack(spacing: 6) {
+                Image(systemName: node.isDir ? "folder" : "doc")
+                    .foregroundStyle(node.isDir ? Color.accentColor : .secondary)
+                    .accessibilityHidden(true)
+                Text(diskRowLabel(node))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Spacer(minLength: 8)
+                Text(humanSize(node.metric(allocatedSize: true)))
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+            }
+            .tag(row.id)
+        } else {
+            Text("Show \(row.hiddenCount) more")
+                .foregroundStyle(Color.accentColor)
+                .tag(row.id)
+        }
+    }
+
+    func diskRowLabel(_ node: DiskUsageNode) -> String {
+        var label = node.name
+        if node.unreadable { label += " (unreadable)" }
+        if node.mountPoint { label += " (other file system)" }
+        return label
+    }
+
+    private var devices: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let failure = diskDevicesStatus(status: status, scanning: scanning, hasRoot: false) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .foregroundStyle(Color.appRed)
+                        .accessibilityHidden(true)
+                    Text(failure)
+                        .textSelection(.enabled)
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+                Divider()
+            }
+            List {
+                Section("Devices") {
+                    ForEach(Array(volumes.enumerated()), id: \.offset) { _, vol in
+                        Button {
+                            scan(vol.rootPath)
+                        } label: {
+                            HStack(spacing: 8) {
+                                Image(systemName: "internaldrive")
+                                    .foregroundStyle(.secondary)
+                                    .accessibilityHidden(true)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(vol.name)
+                                    Text(vol.rootPath)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Text(humanSize(vol.bytesTotal))
+                                    .monospacedDigit()
+                                    .foregroundStyle(.secondary)
+                                Image(systemName: "chevron.right")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.tertiary)
+                                    .accessibilityHidden(true)
+                            }
+                            .padding(.vertical, 2)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(scanning)
+                        .accessibilityLabel("Scan \(vol.name), \(humanSize(vol.bytesTotal))")
+                    }
+                }
+            }
+            .listStyle(.inset(alternatesRowBackgrounds: false))
         }
     }
 
@@ -190,53 +327,6 @@ struct DiskUsageView: View {
             get: { pendingTrash != nil },
             set: { if !$0 { pendingTrash = nil } }
         )
-    }
-
-    /// Rows drawn per folder. The cap keeps a folder with thousands of entries
-    /// from building thousands of views, but a silent cut reads as the whole
-    /// folder, so the rest are counted in a closing row.
-    private static let maxRowsPerFolder = 40
-
-    @ViewBuilder
-    func diskRows(_ node: DiskUsageNode, depth: Int) -> some View {
-        diskRow(node, depth: depth)
-        let expanded = expandedFolders.contains(node.path)
-        let limit = expanded ? node.children.count : Self.maxRowsPerFolder
-        let kids = Array(node.children.prefix(limit))
-        ForEach(Array(kids.enumerated()), id: \.offset) { _, child in
-            // AnyView: a recursive `some View` would define its type in terms of itself.
-            AnyView(diskRows(child, depth: depth + 1))
-        }
-        let hidden = node.children.count - kids.count
-        if hidden > 0 {
-            Button(String(repeating: "  ", count: depth + 1) + "Show \(hidden) more") {
-                expandedFolders.insert(node.path)
-            }
-        }
-    }
-
-    func diskRowLabel(_ node: DiskUsageNode) -> String {
-        var label = node.name
-        if node.unreadable { label += " (unreadable)" }
-        if node.mountPoint { label += " (other file system)" }
-        return label
-    }
-
-    func diskRow(_ node: DiskUsageNode, depth: Int) -> some View {
-        Button(action: { selected = node }) {
-            HStack {
-                Text(String(repeating: "  ", count: depth) + diskRowLabel(node))
-                    .font(.system(size: TypeScale.body))
-                    .foregroundColor(selected?.path == node.path ? Color.appOnAccent : Color.appText)
-                Spacer()
-                Text(humanSize(node.metric(allocatedSize: true)))
-                    .font(.system(size: TypeScale.small))
-                    .foregroundColor(selected?.path == node.path ? Color.appOnAccent : Color.appDim)
-                    .frame(width: 72, alignment: .trailing)
-            }
-            .padding(Metrics.xs)
-            .background(selected?.path == node.path ? Color.appBlue : Color.clear)
-        }
     }
 
     func scan(_ rootPath: String) {

@@ -102,29 +102,31 @@ Brand is the product language (leftovers, stale, outdated).
 
 ## Colors
 
-List and inspector fill is white in light mode and `#1e1e1e` in dark mode. The sidebar has no solid fill: AppKit uses the split-view sidebar material, and Qt uses a source-list `QListWidget`. The status bar uses window chrome gray. Secondary text is `Color(white: 0.32)` in light mode so 11pt counts stay readable on white and on the sidebar material. Qt secondary text is `#525252` in light mode and `#aeaeae` in dark mode (`toneFrom` in `ui/linux-qt/main.cpp`). The front-matter `darkDim` (`#adadad`) is the dark secondary token. It is one step off the Qt byte.
+The macOS window uses system colors only (window, sidebar material, `.secondary` text, `.bar` material under the action bar); `Theme.swift` adds nothing but the status colors. Qt list and inspector fill is white in light mode and `#1e1e1e` in dark mode, and the sidebar is a source-list `QListWidget`. Qt secondary text is `#525252` in light mode and `#aeaeae` in dark mode (`toneFrom` in `ui/linux-qt/main.cpp`). The front-matter `darkDim` (`#adadad`) is the dark secondary token. It is one step off the Qt byte.
 
 Interactive accent is system blue. Status colors: red for orphaned and REMOVE, amber for REVIEW, shadow, and an outdated version, green for KEEP. Rows also carry a text status.
 
 The three status colors are the same bytes in the AppKit window (`Theme.swift`), the Qt window (`toneFrom`), and the CLI (`CliTone` in `CLIParse.swift`). Light: REMOVE `#c01c28`, REVIEW `#9e6600`, KEEP `#1c6e30`. Dark: REMOVE `#ff453a`, REVIEW `#ffd60a`, KEEP `#30d158`. Light KEEP used to be `#248a3d` in the AppKit window and the CLI (4.40:1 on white). It now matches the Qt green. `testLightTonesClearTheContrastFloor` in `tests/AppAtticScanTests/CLIParseTests.swift` measures the light CLI tones against 4.5:1 on white. The CLI reads `COLORFGBG` and falls back to the light set.
 
-Row and pane separators are the hairline pair (`#c2c2c2`, `#4c4c4c`). `appHairline` in `Theme.swift` is `Color(white: 0.76)` and `Color(white: 0.30)`, the same bytes. `aaHairlineColor` in `uistyle.h` paints `QColor(194, 194, 194)` and `QColor(76, 76, 76)`.
+Qt row and pane separators are the hairline pair (`#c2c2c2`, `#4c4c4c`): `aaHairlineColor` in `uistyle.h` paints `QColor(194, 194, 194)` and `QColor(76, 76, 76)`.
 
 The product mark (`packaging/appattic.svg`) uses dark fill `#1e1e1e`, dark chrome `#2e2e2e`, accent `#0a84ff`, KEEP `#30d158`, and REMOVE `#ff453a`.
 
 ## Typography
 
-macOS uses 13pt body and 11pt secondary columns on the system UI face. Linux Qt uses Selawik when it is installed, otherwise Segoe UI, Segoe UI Variable, or the desktop UI font (`aaLoadAppFonts`). Page and section titles use bundled Michroma (OFL). If Michroma did not load, those titles fall back to the DemiBold application font. Instrument and inspector labels are small and uppercase. Qt also tracks labels at 1.15px absolute spacing. Values sit under those labels at body size plus two points, DemiBold, with tabular figures on sizes (Qt 6.7 and later). Paths and scripts use the desktop fixed-width font.
+macOS uses the system text styles that `Table`, `Form`, and `List` apply, with no custom sizes; inspector paths use `.callout.monospaced()`. Linux Qt uses Selawik when it is installed, otherwise Segoe UI, Segoe UI Variable, or the desktop UI font (`aaLoadAppFonts`). Page and section titles use bundled Michroma (OFL). If Michroma did not load, those titles fall back to the DemiBold application font. Instrument and inspector labels are small and uppercase. Qt also tracks labels at 1.15px absolute spacing. Values sit under those labels at body size plus two points, DemiBold, with tabular figures on sizes (Qt 6.7 and later). Paths and scripts use the desktop fixed-width font.
 
-`TypeScale` in `Sources/AppAttic/Theme.swift` and the `aa*Font` functions in `ui/linux-qt/uistyle.h` name the same roles: body, small, title, label, value, mono. macOS sizes are fixed points (body 13, small 11, title 13, value 15). Qt derives each role from the desktop application font. `aaSmallFont` steps one point down when the application font is at least 12pt. The two display steps (`aaPageFont` at plus four points, `aaSectionFont` at plus two) exist only on Qt, with letter spacing at 102 percent. A desktop set to a large text size keeps those titles above the body text they label.
+The `aa*Font` functions in `ui/linux-qt/uistyle.h` name the roles: body, small, title, label, value, mono. Qt derives each role from the desktop application font. `aaSmallFont` steps one point down when the application font is at least 12pt. The two display steps (`aaPageFont` at plus four points, `aaSectionFont` at plus two) exist only on Qt, with letter spacing at 102 percent. A desktop set to a large text size keeps those titles above the body text they label.
 
-`Metrics` in `Theme.swift` and `kSpaceTight`, `kSpaceXs`, `kSpaceSm`, `kSpaceMd`, `kSpaceLg` in `uistyle.h` are one scale: 2, 4, 8, 12, 16. A gap, margin, or padding is a step on it. A wider gap, such as 32 between the settings columns, is a step times a count.
+On macOS, spacing comes from the system containers. On Qt, `kSpaceTight`, `kSpaceXs`, `kSpaceSm`, `kSpaceMd`, `kSpaceLg` in `uistyle.h` are one scale: 2, 4, 8, 12, 16. A gap, margin, or padding is a step on it. A wider gap, such as 32 between the settings columns, is a step times a count.
 
 The Linux sidebar is a source list (window fill, theme icons, style-drawn rows) with Settings pinned at the bottom. The detail pane carries a Michroma page title. Toolbars are `QToolBar`.
 
 ## Layout
 
-`NavigationSplitView`: a source-list sidebar (min width about 220, max 220) plus detail. Detail is a compact toolbar (search, Select All, Rescan), then content, then a status bar when something is checked. On macOS the page name lives in the sidebar selection. The detail toolbar holds the item count, status, search, and verbs. Linux puts the page name in the Michroma title. Content insets are 16.
+macOS is a `NavigationSplitView`: a `.sidebar` `List` with SF Symbol rows and count badges in Review and Tools sections, plus detail. The window title is the page name and the subtitle is the count and scan status. The toolbar holds scan progress, the Packages filter, Select All, Rescan (⌘R), and `.searchable` search. List pages are a `Table` (checkbox, name, secondary columns, size) beside a fixed-width grouped-`Form` inspector (`inspectorWidth` in `ContentView.swift`). No `HSplitView` there: it sizes the table past its visible pane and clips the last column. The action bar (count, size, Delete…) sits on `.bar` material when something is checked. Settings is a grouped `Form`.
+
+Linux puts the page name in the Michroma title. Detail is a compact toolbar (search, Select All, Rescan), then content, then a status bar when something is checked. Content insets are 16.
 
 Overview is one row of instruments (uppercase label, value, semantic color on leftovers), then three dense lists. The Linux Installed instrument stays "Not scanned" (`linuxInstalledInstrumentText` in `ui/linux-qt/finding.cpp`). Empty structure stays visible while a scan runs. While a scan is running and that page has no rows yet, totals read as in progress and lists show the current plugin plus N/M.
 
@@ -132,15 +134,13 @@ Sidebar items: Overview, Leftovers, Stale Apps, Outdated, Packages, Disk Usage, 
 
 Lists are compact rows with a header and secondary columns, sorted by size. Empty, scanning, and error states use short copy. The cleanup script preview is a sheet.
 
-Packages is one dense list, default sort by size, with manager and kind columns. Kind is Orphan (distro auto, nothing still needs it, including dpkg `rc` config remnants) or Global (npm/pnpm/bun `-g`, top-level pip user-site, pipx, uv tool, Deno `~/.deno/bin`). AUR outdated uses paru, yay, or pikaur (`-Qua`). Named distro upgrades and package removes run through `pkexec` or `sudo` when the script needs root (`rootcmd` in `Cleanup.swift` and `ui/linux-qt/finding.cpp`). yum is the dnf plugin when `dnf` is missing. PPA source files under `/etc/apt/sources.list.d` show on Leftovers as review. Removing one is `rm` of that file. Filter chips (macOS) or a combo (Linux): All, Leaves, Globals. Expand a row to see dependency children when the manager gives a tree. Remove the parent and its unused deps, or remove one child when that node is selected alone. Mark as manually installed is a keep verb for apt, pacman, dnf, and zypper. Outdated stays version skew.
+Packages is one dense list, default sort by size, with manager and kind columns. Kind is Orphan (distro auto, nothing still needs it, including dpkg `rc` config remnants) or Global (npm/pnpm/bun `-g`, top-level pip user-site, pipx, uv tool, Deno `~/.deno/bin`). AUR outdated uses paru, yay, or pikaur (`-Qua`). Named distro upgrades and package removes run through `pkexec` or `sudo` when the script needs root (`rootcmd` in `Cleanup.swift` and `ui/linux-qt/finding.cpp`). yum is the dnf plugin when `dnf` is missing. PPA source files under `/etc/apt/sources.list.d` show on Leftovers as review. Removing one is `rm` of that file. A segmented toolbar picker (macOS) or a combo (Linux): All, Leaves, Globals. Expand a row to see dependency children when the manager gives a tree. Remove the parent and its unused deps, or remove one child when that node is selected alone. Mark as manually installed is a keep verb for apt, pacman, dnf, and zypper. Outdated stays version skew.
 
 The selected list row uses system blue with white text, including secondary columns.
 
-Cleanup membership is a leftover tickbox on Linux (`listMarkUsesTickbox`) and an `in` mark on the other Linux lists and on AppKit. The inspector toggle and toolbar Select All stay in sync with it.
+Cleanup membership is a leftover tickbox on Linux (`listMarkUsesTickbox`), an `in` mark on the other Linux lists, and a checkbox column on every macOS table. The inspector toggle and toolbar Select All stay in sync with it.
 
 Do not rebuild leftover, stale, or outdated lists on every scan progress tick. Progress is a status string plus a determinate N/M bar. The string names the plugin that is running.
-
-AppKit `List` selection re-selects the current row and can eat clicks. Sidebar and leftover, stale, and outdated rows are tappable `ScrollView` rows.
 
 The leftover inspector has Ignore leftover, which hides that path on later scans until Settings clears the ignore list. Leftovers also lists user overlays (`~/.local/bin`, `~/bin`, `~/.cargo/bin`, `~/.local/share/applications`) that hide a same-named file from a package manager. Those rows use status `shadow` (amber), show the packaged path in the inspector, and cleanup removes only the overlay.
 
@@ -178,7 +178,7 @@ When `confirmDelete` is on, Delete and Update use a system alert, and the script
 
 ## Do
 
-- Keep density at native utility scale: macOS 13/11pt, Linux Selawik or the desktop font, Michroma titles on Linux, compact rows.
+- Keep density at native utility scale: macOS system text styles, Linux Selawik or the desktop font, Michroma titles on Linux, compact rows.
 - Let the Linux Qt style draw sidebar rows, toolbars, and table headers. Overlay only the count.
 - Keep missing numbers on screen (`unknown`, `Not scanned`).
 - Spend color on leftover and remove (red), review, shadow, and outdated (amber), and keep (green).
