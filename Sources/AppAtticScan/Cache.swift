@@ -25,11 +25,15 @@ public struct ScanCacheFile: Codable, Sendable {
     public var fingerprint: String
     public var includeSystem: Bool
     public var data: ScanData
+    /// Measured folder sizes by path, so the next scan re-measures only
+    /// folders that changed. Absent in files from older versions.
+    public var sizes: [String: SizeMemoEntry]?
 
-    public init(fingerprint: String, includeSystem: Bool, data: ScanData) {
+    public init(fingerprint: String, includeSystem: Bool, data: ScanData, sizes: [String: SizeMemoEntry]? = nil) {
         self.fingerprint = fingerprint
         self.includeSystem = includeSystem
         self.data = data
+        self.sizes = sizes
     }
 }
 
@@ -283,12 +287,13 @@ public func commitScanCache(
     data: ScanData,
     before: String,
     after: String,
+    sizes: [String: SizeMemoEntry]? = nil,
     to url: URL = defaultScanCacheURL()
 ) throws -> Bool {
     if data.incomplete == true { return false }
     guard before == after else { return false }
     try writeScanCache(
-        ScanCacheFile(fingerprint: after, includeSystem: includeSystem, data: data),
+        ScanCacheFile(fingerprint: after, includeSystem: includeSystem, data: data, sizes: sizes),
         to: url
     )
     return true
@@ -637,10 +642,13 @@ public func resolveScan(
     now: Date = Date(),
     clock: @escaping MonotonicFn = monotonicSeconds,
     fingerprintFn: () -> String = { scanFingerprint() },
-    liveScan: ((Bool) -> ScanData)? = nil
+    liveScan: ((Bool, SizeMemo) -> ScanData)? = nil
 ) -> ResolvedScan {
     let before = fingerprintFn()
-    if !forceLive && !fresh, let cache = loadScanCache(from: cacheURL) {
+    // `fresh` re-measures every folder; anything else reuses the sizes of
+    // folders that did not change, even from a snapshot too stale to serve.
+    let cache = fresh ? nil : loadScanCache(from: cacheURL)
+    if !forceLive, let cache {
         if !isScanCacheStale(cache, includeSystem: includeSystem, fingerprint: before, now: now) {
             var data = cache.data
             data.from_cache = true
@@ -648,7 +656,10 @@ public func resolveScan(
         }
         deleteExpiredScanCache(cache, now: now, at: cacheURL)
     }
-    let data = (liveScan ?? { runFullScan(includeSystem: $0, now: now, clock: clock) })(includeSystem)
+    let memo = SizeMemo(previous: cache?.sizes ?? [:], now: now)
+    let data = (liveScan ?? { includeSystem, memo in
+        runFullScan(includeSystem: includeSystem, now: now, clock: clock, sizeMemo: memo)
+    })(includeSystem, memo)
     let after = fingerprintFn()
     var cacheWriteFailure: String?
     do {
@@ -657,6 +668,7 @@ public func resolveScan(
             data: data,
             before: before,
             after: after,
+            sizes: memo.entries,
             to: cacheURL
         )
         if !committed, data.incomplete != true {

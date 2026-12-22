@@ -90,7 +90,7 @@ Progress goes to stderr; reports, `--dry-run` scripts, and command results go to
 
 ### Scan cache
 
-The scan commands reuse the last scan while it is current: under 24 hours old and the inventory fingerprint unchanged. `--fresh` scans now. `update` always scans live and drops the cache once its script has run, whether it succeeded or failed. A scan in which a check ran and failed (network, a dead remote, a locked `dpkg`) is marked incomplete and not saved, so a failure is never served later as "up to date". Missing package managers are skipped. The snapshot lists every app and leftover path under your home, so a stale or undecodable one is deleted, and a file over 256 MB is never read. `appattic erase` deletes it on demand, before any settings are read, so it works on a machine whose `settings.json` no longer parses.
+The scan commands reuse the last scan while it is current: under 24 hours old and the inventory fingerprint unchanged. Leftover folders are fingerprinted by the day they last changed, so an app writing into its own folder does not invalidate the snapshot. A live scan re-measures only folders that changed: each measured app and leftover folder size is saved with a stamp of the folder and its direct children, and reused for up to 6 hours while that stamp holds (`sizeMemoMaxAge`). `--fresh` scans now and measures every folder again. `update` always scans live and drops the cache once its script has run, whether it succeeded or failed. A scan in which a check ran and failed (network, a dead remote, a locked `dpkg`) is marked incomplete and not saved, so a failure is never served later as "up to date". Missing package managers are skipped. The snapshot lists every app and leftover path under your home, so a stale or undecodable one is deleted, and a file over 256 MB is never read. `appattic erase` deletes it on demand, before any settings are read, so it works on a machine whose `settings.json` no longer parses.
 
 ### Settings
 
@@ -214,13 +214,13 @@ Entry points, in the order a caller reaches them (`PublicAPITests` compiles each
 | Call | Gives you |
 |---|---|
 | `runFullScan(includeSystem:now:clock:progress:)` | `ScanData` from a live scan. `progress` is called with each status line, serialized but on collector worker threads, so it needs its own lock and must not start a scan. One scan runs at a time per process |
-| `resolveScan(includeSystem:fresh:forceLive:cacheURL:now:fingerprintFn:liveScan:)` | `ResolvedScan`: the cached scan while current, else a live scan and a cache write. `cacheWriteFailure` says why a live scan was not kept |
+| `resolveScan(includeSystem:fresh:forceLive:cacheURL:now:fingerprintFn:liveScan:)` | `ResolvedScan`: the cached scan while current, else a live scan and a cache write. `liveScan` gets the `SizeMemo` loaded from the cache (empty with `fresh`). `cacheWriteFailure` says why a live scan was not kept |
 | `scanResult(from:ignoringLeftovers:now:)` | `ScanResult`, the grouped and filtered view every report is built from |
 | `exportedScanData(from:ignoringLeftovers:fromCache:now:)` | The `ScanData` a `--json` report prints, totals recomputed from what is listed |
 | `cleanupScript(_:category:top:)` / `updateScript(from:selectedIds:)` | The `sh` script for a cleanup (printed for review only) or a named upgrade (what CLI `update` runs after its confirm) |
 | `validateDiskRoot(_:)` / `scanDiskUsage(root:oneFileSystem:cancel:)` / `formatDiskTree(_:allocatedSize:top:depth:)` | Disk usage. `validateDiskRoot` throws `DiskRootError` before the walk; `cancel` is polled during it and a cancel returns the partial tree |
 | `listDiskVolumes(home:mountsText:)` | `DiskVolume` rows for the volume list |
-| `readScanCache(from:)` / `writeScanCache(_:to:)` / `commitScanCache(includeSystem:data:before:after:to:)` | The scan cache. `readScanCache` throws `AppAtticIOError`; `loadScanCache` returns nil instead and deletes a file that fails to decode. `commitScanCache` returns `false` when the scan was deliberately not kept and throws when the write failed |
+| `readScanCache(from:)` / `writeScanCache(_:to:)` / `commitScanCache(includeSystem:data:before:after:sizes:to:)` | The scan cache. `readScanCache` throws `AppAtticIOError`; `loadScanCache` returns nil instead and deletes a file that fails to decode. `commitScanCache` returns `false` when the scan was deliberately not kept and throws when the write failed |
 | `isScanCacheStale(_:includeSystem:fingerprint:now:maxAge:)` | Whether a cached scan still describes this machine, against `scanFingerprint()` |
 | `loadSettings(from:)` / `saveSettings(_:to:)` / `effectiveIncludeSystem(cliFlag:settings:)` | `AppAtticSettings` from `settings.json`. A malformed file throws `SettingsError` and is never replaced by the defaults |
 | `parseCLIArguments(_:)` | `CLIOptions` for argv without the program name. `parseError` carries the usage error, `error` its text; `cliHelpText` and `cliUsageHint` are the CLI's wording |

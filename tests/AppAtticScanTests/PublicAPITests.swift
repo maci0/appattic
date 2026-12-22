@@ -123,7 +123,7 @@ final class PublicAPITests: XCTestCase {
             cacheURL: url,
             now: now,
             fingerprintFn: { "ver:test" },
-            liveScan: { _ in data }
+            liveScan: { _, _ in data }
         )
         XCTAssertFalse(live.fromCache)
         XCTAssertNil(live.cacheWriteFailure)
@@ -136,7 +136,7 @@ final class PublicAPITests: XCTestCase {
             cacheURL: url,
             now: now,
             fingerprintFn: { "ver:test" },
-            liveScan: { _ in
+            liveScan: { _, _ in
                 XCTFail("a current cache must not trigger a live scan")
                 return data
             }

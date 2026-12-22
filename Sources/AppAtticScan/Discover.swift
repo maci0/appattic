@@ -624,13 +624,14 @@ private func finishAppDiscovery(
     progress: (String) -> Void,
     steamLibraryRoots: [String]? = nil,
     bottlesDir: String? = nil,
-    clock: MonotonicFn = monotonicSeconds
+    clock: MonotonicFn = monotonicSeconds,
+    memo: SizeMemo? = nil
 ) {
     progress("  · discovering Steam games…")
     appendSteamApps(&apps, seen: &seen, libraryRoots: steamLibraryRoots)
     appendCrossOverBottles(&apps, seen: &seen, bottlesDir: bottlesDir)
     progress("  · measuring sizes for \(apps.count) apps…")
-    let sizes = duSizes(apps.filter { !skipLiveDu($0) }.map(\.path), clock: clock)
+    let sizes = duSizes(apps.filter { !skipLiveDu($0) }.map(\.path), clock: clock, memo: memo)
     for i in apps.indices {
         if skipLiveDu(apps[i]) { continue }
         let pair = sizes[apps[i].path] ?? (0, false)
@@ -645,12 +646,13 @@ private func finishAppDiscovery(
 public func findApps(
     progress: (String) -> Void = { _ in },
     run: CommandRun = runCommand,
-    clock: MonotonicFn = monotonicSeconds
+    clock: MonotonicFn = monotonicSeconds,
+    memo: SizeMemo? = nil
 ) -> [AppRecord] {
     if PlatformOverride.isLinux {
-        return findLinuxApps(progress: progress, clock: clock)
+        return findLinuxApps(progress: progress, clock: clock, memo: memo)
     }
-    return findMacApps(progress: progress, run: run, clock: clock)
+    return findMacApps(progress: progress, run: run, clock: clock, memo: memo)
 }
 
 func findLinuxApps(
@@ -658,7 +660,8 @@ func findLinuxApps(
     desktopDirs: [String]? = nil,
     steamLibraryRoots: [String]? = nil,
     bottlesDir: String? = nil,
-    clock: MonotonicFn = monotonicSeconds
+    clock: MonotonicFn = monotonicSeconds,
+    memo: SizeMemo? = nil
 ) -> [AppRecord] {
     progress("  · discovering .desktop applications…")
     var apps: [AppRecord] = []
@@ -680,7 +683,8 @@ func findLinuxApps(
         progress: progress,
         steamLibraryRoots: steamLibraryRoots,
         bottlesDir: bottlesDir,
-        clock: clock
+        clock: clock,
+        memo: memo
     )
     return apps
 }
@@ -711,7 +715,8 @@ func findViaMdfind(existing: Set<String>, run: CommandRun = runCommand) -> [Stri
 func findMacApps(
     progress: (String) -> Void,
     run: CommandRun = runCommand,
-    clock: MonotonicFn = monotonicSeconds
+    clock: MonotonicFn = monotonicSeconds,
+    memo: SizeMemo? = nil
 ) -> [AppRecord] {
     progress("  · discovering installed apps…")
     var paths: [String] = []
@@ -729,7 +734,7 @@ func findMacApps(
         if seen.insert(p).inserted { paths.append(p) }
     }
     var apps = pmap(paths, workers: 16) { makeApp(from: $0) }.compactMap { $0 }
-    finishAppDiscovery(&apps, seen: &seen, progress: progress, clock: clock)
+    finishAppDiscovery(&apps, seen: &seen, progress: progress, clock: clock, memo: memo)
     return apps
 }
 

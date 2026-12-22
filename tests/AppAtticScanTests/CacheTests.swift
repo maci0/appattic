@@ -651,7 +651,7 @@ final class CacheTests: XCTestCase {
             forceLive: true,
             cacheURL: blocked.appendingPathComponent("last-scan.json"),
             fingerprintFn: { "a" },
-            liveScan: { _ in sampleScanData(scannedAt: "2026-08-17T13:00:00Z") }
+            liveScan: { _, _ in sampleScanData(scannedAt: "2026-08-17T13:00:00Z") }
         )
         XCTAssertFalse(resolved.fromCache)
         XCTAssertEqual(resolved.data.scanned_at, "2026-08-17T13:00:00Z")
@@ -679,7 +679,7 @@ final class CacheTests: XCTestCase {
                 defer { call += 1 }
                 return stamps[min(call, stamps.count - 1)]
             },
-            liveScan: { _ in sampleScanData(scannedAt: "2026-08-17T13:00:00Z") }
+            liveScan: { _, _ in sampleScanData(scannedAt: "2026-08-17T13:00:00Z") }
         )
 
         XCTAssertFalse(resolved.fromCache)
@@ -692,6 +692,40 @@ final class CacheTests: XCTestCase {
             "installed software changed while the scan was running"
         )
         XCTAssertNil(loadScanCache(from: url), "a moved fingerprint must not stamp the cache")
+    }
+
+    /// Folder sizes one scan measured reach the next live scan through the
+    /// cache file, even a forced one; `fresh` starts from nothing.
+    func testResolveScanCarriesSizeMemoToTheNextLiveScan() throws {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("appattic-cache-memo-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let now = Date()
+        func scan(fresh: Bool, check: @escaping (SizeMemo) -> Void) {
+            _ = resolveScan(
+                includeSystem: false,
+                fresh: fresh,
+                forceLive: true,
+                cacheURL: url,
+                now: now,
+                fingerprintFn: { "a" },
+                liveScan: { _, memo in
+                    check(memo)
+                    memo.record("/Applications/Example.app", stamp: "s", bytes: 5)
+                    return sampleScanData(scannedAt: isoString(now) ?? "")
+                }
+            )
+        }
+        scan(fresh: true) { memo in
+            XCTAssertNil(memo.cachedBytes("/Applications/Example.app", stamp: "s"))
+        }
+        XCTAssertEqual(loadScanCache(from: url)?.sizes?["/Applications/Example.app"]?.bytes, 5)
+        scan(fresh: false) { memo in
+            XCTAssertEqual(memo.cachedBytes("/Applications/Example.app", stamp: "s"), 5)
+        }
+        scan(fresh: true) { memo in
+            XCTAssertNil(memo.cachedBytes("/Applications/Example.app", stamp: "s"))
+        }
     }
 
     /// A regular file standing where the cache directory must be: creating the
@@ -821,7 +855,7 @@ final class CacheTests: XCTestCase {
             cacheURL: url,
             now: now,
             fingerprintFn: { "old" },
-            liveScan: { _ in live }
+            liveScan: { _, _ in live }
         )
         XCTAssertFalse(result.fromCache)
         XCTAssertEqual(result.data.scanned_at, live.scanned_at)

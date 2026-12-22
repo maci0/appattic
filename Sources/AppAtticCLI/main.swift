@@ -92,8 +92,8 @@ enum AppAtticCLI {
             now: now,
             clock: clock,
             fingerprintFn: { scanFingerprint(clock: clock) },
-            liveScan: { includeSystem in
-                runFullScan(includeSystem: includeSystem, now: now, clock: clock) { msg in
+            liveScan: { includeSystem, memo in
+                runFullScan(includeSystem: includeSystem, now: now, clock: clock, sizeMemo: memo) { msg in
                     fputs(msg + "\n", stderr)
                     fflush(stderr)
                 }

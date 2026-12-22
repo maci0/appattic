@@ -265,7 +265,8 @@ final class ScannerViewModel: ObservableObject {
             let clock = monotonicSeconds
             let before = scanFingerprint(clock: clock)
             let now = Date()
-            let result = runFullScan(includeSystem: includeSystem, now: now, clock: clock) { msg in
+            let memo = SizeMemo(previous: loadScanCache()?.sizes ?? [:], now: now)
+            let result = runFullScan(includeSystem: includeSystem, now: now, clock: clock, sizeMemo: memo) { msg in
                 // The library indents sub-steps for the CLI ("  · listing…");
                 // the window shows the line on its own, so the bullet goes.
                 let line = msg.drop { $0 == " " || $0 == "·" }
@@ -290,7 +291,8 @@ final class ScannerViewModel: ObservableObject {
                     includeSystem: includeSystem,
                     data: result,
                     before: before,
-                    after: after
+                    after: after,
+                    sizes: memo.entries
                 )
                 if !committed, result.incomplete != true {
                     cacheWriteFailure = "installed software changed while the scan was running"

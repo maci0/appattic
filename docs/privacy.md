@@ -14,7 +14,7 @@ Disk Usage walks the selected root; the Linux UI can also start at `/` or a moun
 
 | File | Contents and retention |
 |---|---|
-| `last-scan.json` | Scan results, including app/leftover paths, versions, sizes, and usage metadata. Replaced by a cacheable scan, invalidated after actions, or removed by `appattic erase`. Entries older than 24 hours are not reused; expiry removal happens when the cache is checked, not on a background timer. |
+| `last-scan.json` | Scan results, including app/leftover paths, versions, sizes, and usage metadata, plus measured folder sizes by path for reuse by the next scan (6 hours at most). Replaced by a cacheable scan, invalidated after actions, or removed by `appattic erase`. Entries older than 24 hours are not reused; expiry removal happens when the cache is checked, not on a background timer. |
 | `settings.json` | `confirmDelete`, `includeSystem`, and ignored leftover paths. Kept until changed or removed. |
 | `settings.json.bak` | Previous differing settings bytes, when the backup succeeds. Unchanged saves preserve the older backup. |
 | `settings.json.bad` | Readable, nonempty differing settings bytes preserved before a restore. Kept until a later restore replaces them. |
