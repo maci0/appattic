@@ -45,8 +45,6 @@ package() {
     "${pkgdir}/usr/share/icons/hicolor/scalable/apps/appattic.svg"
   install -Dm644 squashfs-root/usr/share/icons/hicolor/128x128/apps/appattic.png \
     "${pkgdir}/usr/share/icons/hicolor/128x128/apps/appattic.png"
-  install -Dm644 squashfs-root/usr/share/appattic/licenses/Michroma-OFL.txt \
-    "${pkgdir}/usr/share/licenses/${pkgname}/Michroma-OFL.txt"
   install -Dm644 wasmtime-LICENSE \
     "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE-wasmtime"
 }

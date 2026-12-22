@@ -136,7 +136,7 @@ bash scripts/linux-appimage.sh
 # dist/AppAttic-x86_64.AppImage  (aarch64 on arm64 hosts)
 ```
 
-The script downloads pinned linuxdeploy, linuxdeploy-plugin-qt, and appimagetool into `dist/.appimage-tools/`, checks their SHA-256, and fails unless the packed binary's `--smoke` prints `SMOKE=ok`. WASM modules ship under `usr/share/appattic/` and `libwasmtime.so` under `usr/lib/`, reached as `$ORIGIN/../lib`. The image embeds update information pointing at its release's `.zsync`. The script also writes `dist/AppAttic-<arch>.AppImage.sbom.json`, a CycloneDX 1.5 inventory of the pinned third-party inputs: the downloaded tools, the `Package.resolved` pins, and the vendored files (the Michroma title font in `ui/linux-qt/fonts/`, SIL OFL 1.1, compiled into the binary with its license installed beside it).
+The script downloads pinned linuxdeploy, linuxdeploy-plugin-qt, and appimagetool into `dist/.appimage-tools/`, checks their SHA-256, and fails unless the packed binary's `--smoke` prints `SMOKE=ok`. WASM modules ship under `usr/share/appattic/` and `libwasmtime.so` under `usr/lib/`, reached as `$ORIGIN/../lib`. The image embeds update information pointing at its release's `.zsync`. The script also writes `dist/AppAttic-<arch>.AppImage.sbom.json`, a CycloneDX 1.5 inventory of the pinned third-party inputs: the downloaded tools, the `Package.resolved` pins, and any vendored files listed in `scripts/deps.sh`.
 
 ### Flatpak
 
