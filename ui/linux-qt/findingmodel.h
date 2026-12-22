@@ -1,12 +1,15 @@
 #pragma once
 
 #include <QAbstractItemModel>
+#include <QCollator>
 #include <QString>
 #include <QStringList>
 #include <QVariant>
 #include <QVector>
 
+#include <algorithm>
 #include <functional>
+#include <numeric>
 #include <utility>
 
 #include "finding.h"
@@ -48,22 +51,78 @@ public:
         m_rows = std::move(rows);
         m_cell = std::move(cell);
         m_toggle = std::move(toggle);
-        // Qt 6 indexes carry one pointer-sized word and alias internalId with
-        // internalPointer, so the two levels are described by explicit nodes
-        // instead of by arithmetic on that word.
-        m_topNodes.resize(m_rows.size());
-        for (int i = 0; i < m_rows.size(); ++i) m_topNodes[i] = Node{i, -1};
-        m_childStart.clear();
-        m_childNodes.clear();
-        if (m_children) {
-            for (int i = 0; i < m_rows.size(); ++i) {
-                m_childStart.push_back(m_childNodes.size());
-                const QStringList &kids = m_rows.at(i).children;
-                for (int k = 0; k < kids.size(); ++k) m_childNodes.push_back(Node{k, i});
-            }
-            m_childStart.push_back(m_childNodes.size());
-        }
+        rebuildNodes();
         endResetModel();
+    }
+
+    /// The role the window answers with a cell's sort key: the byte count for
+    /// a size column, so 2 KB sorts below 1 MB, and the shown text otherwise.
+    static constexpr int SortRole = Qt::UserRole + 2;
+
+    /// Header click. Reorders the top-level rows by `SortRole` and moves the
+    /// view's current row and selection with them, so the inspector keeps the
+    /// item it shows. Ties keep the order they had, which is the window's
+    /// size-then-name order after a fill.
+    void sort(int column, Qt::SortOrder order) override {
+        if (!m_cell || column < 0 || column >= m_headers.size() || m_rows.size() < 2) return;
+        emit layoutAboutToBeChanged({}, QAbstractItemModel::VerticalSortHint);
+        QVector<QVariant> keys(m_rows.size());
+        for (int i = 0; i < m_rows.size(); ++i) keys[i] = m_cell(m_rows.at(i), QString(), column, SortRole);
+        QCollator collator;
+        collator.setNumericMode(true);
+        collator.setCaseSensitivity(Qt::CaseInsensitive);
+        const auto compare = [&collator](const QVariant &a, const QVariant &b) {
+            if (a.userType() == QMetaType::LongLong && b.userType() == QMetaType::LongLong) {
+                const qlonglong x = a.toLongLong();
+                const qlonglong y = b.toLongLong();
+                return x < y ? -1 : (x > y ? 1 : 0);
+            }
+            return collator.compare(a.toString(), b.toString());
+        };
+        QVector<int> perm(m_rows.size());
+        std::iota(perm.begin(), perm.end(), 0);
+        std::stable_sort(perm.begin(), perm.end(), [&](int a, int b) {
+            const int c = compare(keys.at(a), keys.at(b));
+            return order == Qt::AscendingOrder ? c < 0 : c > 0;
+        });
+
+        // Where each persistent index pointed, read before the nodes move.
+        struct Spot {
+            int row;
+            int parent;
+            int column;
+        };
+        const QModelIndexList before = persistentIndexList();
+        QVector<Spot> spots;
+        spots.reserve(before.size());
+        for (const QModelIndex &idx : before) {
+            const Node *n = nodeOf(idx);
+            spots.push_back(n ? Spot{n->row, n->parent, idx.column()} : Spot{-1, -1, 0});
+        }
+
+        QVector<int> newRowOf(m_rows.size());
+        QVector<Finding> sorted;
+        sorted.reserve(m_rows.size());
+        for (int i = 0; i < perm.size(); ++i) {
+            newRowOf[perm.at(i)] = i;
+            sorted.push_back(m_rows.at(perm.at(i)));
+        }
+        m_rows = std::move(sorted);
+        rebuildNodes();
+
+        QModelIndexList after;
+        after.reserve(spots.size());
+        for (const Spot &s : spots) {
+            if (s.row < 0) {
+                after.push_back(QModelIndex());
+            } else if (s.parent < 0) {
+                after.push_back(index(newRowOf.at(s.row), s.column));
+            } else {
+                after.push_back(index(s.row, s.column, index(newRowOf.at(s.parent), 0)));
+            }
+        }
+        changePersistentIndexList(before, after);
+        emit layoutChanged({}, QAbstractItemModel::VerticalSortHint);
     }
 
     const QVector<Finding> &rows() const { return m_rows; }
@@ -181,6 +240,24 @@ private:
         int row = 0;
         int parent = -1;
     };
+
+    /// Qt 6 indexes carry one pointer-sized word and alias internalId with
+    /// internalPointer, so the two levels are described by explicit nodes
+    /// instead of by arithmetic on that word.
+    void rebuildNodes() {
+        m_topNodes.resize(m_rows.size());
+        for (int i = 0; i < m_rows.size(); ++i) m_topNodes[i] = Node{i, -1};
+        m_childStart.clear();
+        m_childNodes.clear();
+        if (m_children) {
+            for (int i = 0; i < m_rows.size(); ++i) {
+                m_childStart.push_back(m_childNodes.size());
+                const QStringList &kids = m_rows.at(i).children;
+                for (int k = 0; k < kids.size(); ++k) m_childNodes.push_back(Node{k, i});
+            }
+            m_childStart.push_back(m_childNodes.size());
+        }
+    }
 
     const Node *nodeOf(const QModelIndex &idx) const {
         if (!idx.isValid()) return nullptr;

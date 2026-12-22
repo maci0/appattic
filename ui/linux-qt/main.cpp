@@ -32,7 +32,10 @@
 #include <QFileInfo>
 #include <QFont>
 #include <QFontMetrics>
+#include <QFormLayout>
 #include <QFrame>
+#include <QGridLayout>
+#include <QGroupBox>
 #include <QGuiApplication>
 #include <QHash>
 #include <QHBoxLayout>
@@ -100,10 +103,24 @@ static void resetWidgetPalette(QWidget *w) {
 /// past its own timeout does not, and the wait has to end for the app to.
 static const int kScanThreadDrainMs = 8000;
 
-// The page rail's fixed width. setMinimumWidthForToolbars adds it to the widest
-// page toolbar to get a minimum the layout can actually honor, so it lives
-// here as a name both the layout and that arithmetic can use.
-static const int kSidebarWidth = 220;
+// The page rail opens at kSidebarWidth and the splitter lets it narrow to
+// kSidebarMinWidth. setMinimumWidthForToolbars adds the minimum to the widest
+// page toolbar to get a window minimum the layout can actually honor.
+static const int kSidebarWidth = 200;
+static const int kSidebarMinWidth = 150;
+// The inspector beside a list opens at this width and never narrows below the
+// minimum, where wrapped paths would break every few characters.
+static const int kInspectorWidth = 320;
+static const int kInspectorMinWidth = 260;
+// Settings reads as one column of groups. Past this width the hint lines run
+// longer than a reader can follow, so the column stops growing and centers.
+static const int kSettingsMaxWidth = 720;
+// Rows each overview panel lists before "open the page for the rest".
+static const int kOverviewRows = 12;
+// Rows the ignored-leftovers list shows before it scrolls.
+static const int kIgnoredVisibleRows = 6;
+// A centered hint wraps at about this many characters, a comfortable line.
+static const int kHintLineChars = 60;
 
 static bool isDarkPalette(const QPalette &p) {
 #if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
@@ -112,12 +129,6 @@ static bool isDarkPalette(const QPalette &p) {
     if (scheme == Qt::ColorScheme::Light) return false;
 #endif
     return p.color(QPalette::Window).lightness() < 128;
-}
-
-static QIcon themeIcon(const QString &name, const QString &fallback) {
-    QIcon ic = QIcon::fromTheme(name);
-    if (ic.isNull()) ic = QIcon::fromTheme(fallback);
-    return ic;
 }
 
 static QString pageSearchEmpty(Page page) {
@@ -275,7 +286,9 @@ static Tone toneFrom(const QPalette &p) {
     const bool dark = isDarkPalette(p);
     Tone t;
     t.text = p.color(QPalette::WindowText);
-    t.dim = dark ? QColor(174, 174, 174) : QColor(82, 82, 82);
+    // Secondary text is the theme's own placeholder colour, which
+    // aaPaletteWithReadablePlaceholder has already raised to 4.5:1.
+    t.dim = p.color(QPalette::PlaceholderText);
     t.red = dark ? QColor(255, 69, 58) : QColor(192, 28, 40);
     t.amber = dark ? QColor(255, 214, 10) : QColor(158, 102, 0);
     // "keep" is text, not a decoration, so it answers to 4.5:1 (WCAG 1.4.3).
@@ -311,47 +324,41 @@ public:
         const QWidget *w = o.widget;
         QStyle *style = w ? w->style() : QApplication::style();
         const int count = idx.data(Qt::UserRole).toInt();
-        int cw = 0;
-        QString countText;
-        if (count > 0) {
-            countText = localeCount(count);
-            cw = QFontMetrics(aaSmallFont()).horizontalAdvance(countText) + 12;
-            o.rect.setWidth(qMax(0, o.rect.width() - cw));
+        if (count <= 0) {
+            style->drawControl(QStyle::CE_ItemViewItem, &o, p, w);
+            return;
         }
+        const QString countText = localeCount(count);
+        const int cw = QFontMetrics(aaSmallFont()).horizontalAdvance(countText) + 12;
+        const bool selected = o.state & QStyle::State_Selected;
+        const bool rtl = opt.direction == Qt::RightToLeft;
+        // The selection and hover panel spans the whole row; only the icon
+        // and label narrow to leave the count room on the trailing edge.
+        QStyleOptionViewItem panel = o;
+        panel.text.clear();
+        panel.icon = QIcon();
+        panel.features &= ~(QStyleOptionViewItem::HasDisplay | QStyleOptionViewItem::HasDecoration);
+        style->drawControl(QStyle::CE_ItemViewItem, &panel, p, w);
+        if (selected) o.palette.setColor(QPalette::Text, o.palette.color(QPalette::HighlightedText));
+        o.state &= ~(QStyle::State_Selected | QStyle::State_MouseOver | QStyle::State_HasFocus);
+        o.backgroundBrush = Qt::NoBrush;
+        if (rtl) o.rect.setLeft(o.rect.left() + cw);
+        else o.rect.setWidth(qMax(0, o.rect.width() - cw));
         style->drawControl(QStyle::CE_ItemViewItem, &o, p, w);
-        if (cw <= 0) return;
-        QColor dim = o.palette.color(
-            o.state & QStyle::State_Selected ? QPalette::HighlightedText : QPalette::PlaceholderText
-        );
-        if (o.state & QStyle::State_Selected) dim.setAlpha(210);
+        QColor dim = o.palette.color(selected ? QPalette::HighlightedText : QPalette::PlaceholderText);
+        if (selected) dim.setAlpha(210);
         p->save();
         p->setPen(dim);
         p->setFont(aaSmallFont());
         // The badge belongs on the trailing edge, which is the left one once
-        // the layout direction flips. `o.rect.right()` alone pins it to the
+        // the layout direction flips. `opt.rect.right()` alone pins it to the
         // physical right and pushes it off the row in Arabic or Hebrew.
-        const bool rtl = opt.direction == Qt::RightToLeft;
         p->drawText(
-            QRect(rtl ? o.rect.left() : o.rect.right(), opt.rect.top(), cw - 8, opt.rect.height()),
+            QRect(rtl ? opt.rect.left() : opt.rect.right() - cw, opt.rect.top(), cw - 8, opt.rect.height()),
             rtl ? (Qt::AlignVCenter | Qt::AlignLeft) : (Qt::AlignVCenter | Qt::AlignRight),
             countText
         );
         p->restore();
-    }
-
-    QSize sizeHint(const QStyleOptionViewItem &opt, const QModelIndex &idx) const override {
-        QStyleOptionViewItem o = opt;
-        initStyleOption(&o, idx);
-        const QWidget *w = o.widget;
-        QStyle *style = w ? w->style() : QApplication::style();
-        QSize s = style->sizeFromContents(
-            QStyle::CT_ItemViewItem,
-            &o,
-            QStyledItemDelegate::sizeHint(opt, idx),
-            w
-        );
-        s.setHeight(qMax(s.height(), aaRowPx(w)));
-        return s;
     }
 };
 
@@ -380,29 +387,6 @@ public:
             );
         }
     }
-
-    QSize sizeHint(const QStyleOptionViewItem &opt, const QModelIndex &index) const override {
-        QSize s = QStyledItemDelegate::sizeHint(opt, index);
-        s.setHeight(cachedRowPx(opt.widget));
-        return s;
-    }
-
-private:
-    // `rowPx` builds font metrics and runs a style query, and Qt asks here for
-    // every cell of every row: 77 ms vs 42 ms to fill a 2000 row table. Cache it
-    // until the widget or the app font changes.
-    int cachedRowPx(const QWidget *w) const {
-        const QFont f = aaBodyFont();
-        if (m_rowPxWidget != w || m_rowPxFont != f) {
-            m_rowPxWidget = w;
-            m_rowPxFont = f;
-            m_rowPx = aaRowPx(w);
-        }
-        return m_rowPx;
-    }
-    mutable const QWidget *m_rowPxWidget = nullptr;
-    mutable QFont m_rowPxFont;
-    mutable int m_rowPx = 0;
 };
 
 class MainWindow : public QMainWindow {
@@ -423,38 +407,40 @@ public:
 
         auto *outer = new QSplitter(Qt::Horizontal, this);
         outer->setChildrenCollapsible(false);
-        outer->setHandleWidth(1);
 
+        // One column, view-coloured top to bottom: the page list fills it and
+        // Settings sits under it, the way a file manager's places panel does.
         auto *side = new QWidget;
-        side->setFixedWidth(kSidebarWidth);
+        side->setMinimumWidth(kSidebarMinWidth);
+        side->setBackgroundRole(QPalette::Base);
+        side->setAutoFillBackground(true);
         auto *sv = new QVBoxLayout(side);
-        sv->setContentsMargins(0, kSpaceSm, 0, kSpaceSm);
+        sv->setContentsMargins(0, 0, 0, 0);
         sv->setSpacing(0);
         m_sidebar = new QListWidget;
         m_sidebar->setItemDelegate(new SidebarDelegate(m_sidebar));
         m_sidebar->setAccessibleName(QStringLiteral("Pages"));
-        m_sidebar->setSpacing(0);
         m_sidebar->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
         m_sidebar->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
-        m_sidebar->setIconSize(QSize(16, 16));
         m_sidebar->setUniformItemSizes(true);
-        aaApplySourceList(m_sidebar);
+        m_sidebar->setFrameShape(QFrame::NoFrame);
         struct SideSpec {
             const char *name;
             const char *icon;
             const char *fallback;
+            QStyle::StandardPixmap pixmap;
         };
         const SideSpec pages[] = {
-            {"Overview", "view-list-details", "office-chart-area"},
-            {"Leftovers", "user-trash", "edit-delete"},
-            {"Stale Apps", "appointment-soon", "clock"},
-            {"Outdated", "software-update-available", "system-software-update"},
-            {"Packages", "package-x-generic", "application-x-rpm"},
-            {"Disk Usage", "drive-harddisk", "drive-harddisk-symbolic"},
+            {"Overview", "view-list-details", "office-chart-area", QStyle::SP_FileDialogDetailedView},
+            {"Leftovers", "user-trash", "edit-delete", QStyle::SP_TrashIcon},
+            {"Stale Apps", "appointment-soon", "clock", QStyle::SP_FileDialogInfoView},
+            {"Outdated", "software-update-available", "system-software-update", QStyle::SP_ArrowUp},
+            {"Packages", "package-x-generic", "application-x-rpm", QStyle::SP_DirIcon},
+            {"Disk Usage", "drive-harddisk", "drive-harddisk-symbolic", QStyle::SP_DriveHDIcon},
         };
         for (const SideSpec &p : pages) {
             auto *it = new QListWidgetItem(
-                themeIcon(QLatin1String(p.icon), QLatin1String(p.fallback)),
+                aaThemeIcon({p.icon, p.fallback}, p.pixmap),
                 QLatin1String(p.name)
             );
             it->setData(Qt::UserRole, 0);
@@ -463,19 +449,18 @@ public:
         m_settingsNav = new QListWidget;
         m_settingsNav->setItemDelegate(new SidebarDelegate(m_settingsNav));
         m_settingsNav->setAccessibleName(QStringLiteral("More pages"));
-        m_settingsNav->setSpacing(0);
         m_settingsNav->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-        m_settingsNav->setIconSize(QSize(16, 16));
+        m_settingsNav->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
         m_settingsNav->setUniformItemSizes(true);
         m_settingsNav->setFocusPolicy(Qt::StrongFocus);
-        aaApplySourceList(m_settingsNav);
+        m_settingsNav->setFrameShape(QFrame::NoFrame);
         auto *settingsItem = new QListWidgetItem(
-            themeIcon(QStringLiteral("configure"), QStringLiteral("preferences-system")),
+            aaThemeIcon({"configure", "preferences-system"}, QStyle::SP_FileDialogContentsView),
             QStringLiteral("Settings")
         );
         settingsItem->setData(Qt::UserRole, 0);
         m_settingsNav->addItem(settingsItem);
-        m_settingsNav->setFixedHeight(aaRowPx(m_settingsNav) + 8);
+        m_settingsNav->setFixedHeight(m_settingsNav->sizeHintForRow(0));
         sv->addWidget(m_sidebar, 1);
         sv->addWidget(m_settingsNav, 0);
         m_sidebar->setCurrentRow(0);
@@ -490,27 +475,24 @@ public:
         m_tools = tools;
         tools->setMovable(false);
         tools->setFloatable(false);
-        tools->setIconSize(QSize(16, 16));
-        tools->setToolButtonStyle(Qt::ToolButtonTextOnly);
+        tools->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
         tools->setContextMenuPolicy(Qt::PreventContextMenu);
-        m_pageTitle = new QLabel(QStringLiteral("Overview"));
-        m_pageTitle->setFont(aaPageFont());
-        m_pageTitle->setContentsMargins(kSpaceSm, kSpaceXs, kSpaceMd, kSpaceXs);
+        // The page's row count and the scan or script phase sit at the
+        // trailing edge of the status bar, where a file manager puts its item
+        // count. The progress bar beside it shows only while something runs.
         m_count = new QLabel;
-        m_count->setFont(aaSmallFont());
-        m_count->setForegroundRole(QPalette::PlaceholderText);
-        m_count->setContentsMargins(kSpaceSm, 0, kSpaceSm, 0);
         m_scanBar = new QProgressBar;
         m_scanBar->setTextVisible(false);
-        m_scanBar->setFixedWidth(120);
-        m_scanBar->setMaximumHeight(6);
+        m_scanBar->setMaximumWidth(m_scanBar->fontMetrics().averageCharWidth() * 20);
         m_scanBar->setRange(0, 0);
         m_scanBar->setToolTip(QStringLiteral("Scan progress"));
         m_scanBar->hide();
+        statusBar()->addPermanentWidget(m_scanBar);
+        statusBar()->addPermanentWidget(m_count);
         m_search = new QLineEdit;
         m_search->setPlaceholderText(QStringLiteral("Search"));
         m_search->setClearButtonEnabled(true);
-        m_search->setFixedWidth(200);
+        m_search->setMaximumWidth(m_search->fontMetrics().averageCharWidth() * kSearchFieldChars);
         m_search->setToolTip(
             QStringLiteral("Filter the current list by name, path, kind, or version")
         );
@@ -542,44 +524,52 @@ public:
             QStringLiteral("Leaves are distro orphans. Globals are user-level language tools.")
         );
         aaComboFitsLabel(m_filter);
-        m_selectAll = new QPushButton(QStringLiteral("Select All"));
+        // One action each, shared by the toolbar and the menu, so a disabled
+        // Rescan reads disabled in both places and F5 reaches the same slot.
+        m_rescan = new QAction(
+            aaThemeIcon({"view-refresh"}, QStyle::SP_BrowserReload),
+            QStringLiteral("Rescan"),
+            this
+        );
+        m_rescan->setShortcut(QKeySequence::Refresh);
+        m_rescan->setToolTip(QStringLiteral("Scan again for leftovers, stale apps, and packages"));
+        m_selectAll = new QAction(
+            aaThemeIcon({"edit-select-all"}, QStyle::SP_DialogYesButton),
+            QStringLiteral("Select All"),
+            this
+        );
         m_selectAll->setToolTip(
             QStringLiteral("Include every visible item in cleanup, update, or remove")
         );
-        m_rescan = new QPushButton(QStringLiteral("Rescan"));
-        tools->addWidget(m_pageTitle);
-        m_countAct = tools->addWidget(m_count);
-        m_scanBarAct = tools->addWidget(m_scanBar);
+        tools->addAction(m_rescan);
+        tools->addAction(m_selectAll);
         auto *toolSpacer = new QWidget;
         toolSpacer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
         tools->addWidget(toolSpacer);
-        /* The toolbar hides whatever it cannot fit into the overflow chevron,
-           rightmost first. The count is the row total plus the scan age, so
-           the floor is that whole string. A 90px floor clipped it to
-           "8 outdated p." and hid the age. A longer live phase still yields,
-           and the tooltip keeps the full line. The page title is the Michroma
-           name of the page and keeps its own text width. */
-        const QFontMetrics countFm(m_count->font());
-        const int countFloor = countFm.horizontalAdvance(
-            QStringLiteral("8,888 outdated packages · 2026-10-11T19:12:15"))
-            + m_count->contentsMargins().left()
-            + m_count->contentsMargins().right();
-        aaElidableToolbarLabel(m_count, countFloor);
-        m_searchAct = tools->addWidget(m_search);
         m_filterAct = tools->addWidget(m_filter);
-        m_selectAllAct = tools->addWidget(m_selectAll);
-        m_rescanAct = tools->addWidget(m_rescan);
+        m_searchAct = tools->addWidget(m_search);
 
-        m_errorBar = new QWidget;
+        // An inline message above the page, the way KMessageWidget sits in a
+        // KDE window: the style draws the frame, the icon names the severity.
+        auto *errorFrame = new QFrame;
+        errorFrame->setFrameShape(QFrame::StyledPanel);
+        m_errorBar = errorFrame;
         auto *eh = new QHBoxLayout(m_errorBar);
-        eh->setContentsMargins(kSpaceLg, kSpaceSm, kSpaceLg, kSpaceSm);
-        eh->setSpacing(kSpaceSm);
+        auto *errIcon = new QLabel;
+        const int iconPx = style()->pixelMetric(QStyle::PM_SmallIconSize, nullptr, this);
+        errIcon->setPixmap(
+            aaThemeIcon({"dialog-error"}, QStyle::SP_MessageBoxCritical).pixmap(iconPx, iconPx)
+        );
         m_error = new QLabel;
         // Plain text: a failed run reports the path it failed on, and a path
         // is not markup.
         m_error->setTextFormat(Qt::PlainText);
         m_error->setWordWrap(true);
-        auto *errDismiss = new QPushButton(QStringLiteral("Dismiss"));
+        auto *errDismiss = new QPushButton(
+            aaThemeIcon({"dialog-close", "window-close"}, QStyle::SP_DialogCloseButton),
+            QStringLiteral("Dismiss")
+        );
+        eh->addWidget(errIcon, 0, Qt::AlignTop);
         eh->addWidget(m_error, 1);
         eh->addWidget(errDismiss, 0, Qt::AlignTop);
         m_errorBar->hide();
@@ -596,7 +586,6 @@ public:
         auto *listPage = new QWidget;
         auto *listSplit = new QSplitter(Qt::Horizontal, listPage);
         listSplit->setChildrenCollapsible(false);
-        listSplit->setHandleWidth(1);
         auto *listLay = new QHBoxLayout(listPage);
         listLay->setContentsMargins(0, 0, 0, 0);
         listLay->addWidget(listSplit);
@@ -612,26 +601,22 @@ public:
         m_table->setUniformRowHeights(true);
         m_table->setItemsExpandable(true);
         m_table->setIndentation(0);
-        m_table->setAlternatingRowColors(false);
         m_table->setSelectionMode(QAbstractItemView::SingleSelection);
         m_table->setSelectionBehavior(QAbstractItemView::SelectRows);
         m_table->setAllColumnsShowFocus(true);
         m_table->setTextElideMode(Qt::ElideRight);
+        m_table->setSortingEnabled(true);
         m_table->header()->setStretchLastSection(false);
-        m_table->header()->setHighlightSections(false);
         m_table->header()->setDefaultAlignment(Qt::AlignLeading | Qt::AlignVCenter);
+        m_table->header()->setSortIndicatorShown(true);
         m_table->setFrameShape(QFrame::NoFrame);
         m_table->setItemDelegate(new TableRowDelegate(m_table));
         m_emptyPane = new QWidget;
         auto *ev = new QVBoxLayout(m_emptyPane);
-        ev->setContentsMargins(kSpaceLg, kSpaceLg, kSpaceLg, kSpaceLg);
-        ev->setSpacing(kSpaceSm);
         ev->addStretch();
         auto *emptyInner = new QWidget;
         auto *eiv = new QVBoxLayout(emptyInner);
         eiv->setContentsMargins(0, 0, 0, 0);
-        eiv->setSpacing(kSpaceSm);
-        eiv->setAlignment(Qt::AlignHCenter);
         m_emptyTitle = new QLabel;
         m_emptyTitle->setFont(aaTitleFont());
         m_emptyTitle->setAlignment(Qt::AlignCenter);
@@ -640,20 +625,29 @@ public:
         m_emptyDetail->setAlignment(Qt::AlignCenter);
         m_emptyDetail->setWordWrap(true);
         m_emptyDetail->setForegroundRole(QPalette::PlaceholderText);
-        m_emptyDetail->setMaximumWidth(420);
-        m_emptyDetail->setMinimumWidth(220);
-        m_clearSearch = new QPushButton(QStringLiteral("Clear search"));
+        // The column is capped at a comfortable line and centered by the
+        // stretches beside it. An alignment flag on a wrapped label would
+        // size it to its one-line hint and clip the second line.
+        emptyInner->setMaximumWidth(m_emptyDetail->fontMetrics().averageCharWidth() * kHintLineChars);
+        m_clearSearch = new QPushButton(
+            aaThemeIcon({"edit-clear"}, QStyle::SP_LineEditClearButton),
+            QStringLiteral("Clear search")
+        );
         m_clearSearch->hide();
         // "Rescan" is the name the toolbar button and the error copy use for
         // this action. A second word for the same button reads as a different
         // one.
-        m_emptyRetry = new QPushButton(QStringLiteral("Rescan"));
+        m_emptyRetry = new QPushButton(m_rescan->icon(), QStringLiteral("Rescan"));
         m_emptyRetry->hide();
         eiv->addWidget(m_emptyTitle);
-        eiv->addWidget(m_emptyDetail, 0, Qt::AlignHCenter);
+        eiv->addWidget(m_emptyDetail);
         eiv->addWidget(m_clearSearch, 0, Qt::AlignHCenter);
         eiv->addWidget(m_emptyRetry, 0, Qt::AlignHCenter);
-        ev->addWidget(emptyInner, 0, Qt::AlignHCenter);
+        auto *emptyRow = new QHBoxLayout;
+        emptyRow->addStretch(1);
+        emptyRow->addWidget(emptyInner, 2);
+        emptyRow->addStretch(1);
+        ev->addLayout(emptyRow);
         ev->addStretch();
         m_emptyPane->hide();
         lpv->addWidget(m_table, 1);
@@ -662,18 +656,16 @@ public:
         m_inspectorScroll = new QScrollArea;
         m_inspectorScroll->setWidgetResizable(true);
         m_inspectorScroll->setFrameShape(QFrame::NoFrame);
-        m_inspectorScroll->setMinimumWidth(280);
+        m_inspectorScroll->setMinimumWidth(kInspectorMinWidth);
         m_inspectorHost = new QWidget;
         m_inspectorLay = new QVBoxLayout(m_inspectorHost);
-        m_inspectorLay->setContentsMargins(kSpaceLg, kSpaceLg, kSpaceLg, kSpaceLg);
-        m_inspectorLay->setSpacing(kSpaceSm);
         m_inspectorScroll->setWidget(m_inspectorHost);
 
         listSplit->addWidget(listPane);
         listSplit->addWidget(m_inspectorScroll);
         listSplit->setStretchFactor(0, 1);
         listSplit->setStretchFactor(1, 0);
-        listSplit->setSizes({760, 320});
+        listSplit->setSizes({kInspectorWidth * 3, kInspectorWidth});
         m_stack->addWidget(listPage);
 
         auto *settingsPage = buildSettings();
@@ -684,36 +676,52 @@ public:
             statusBar()->showMessage(msg);
         });
 
-        auto *actionBar = new QToolBar;
-        actionBar->setMovable(false);
-        actionBar->setFloatable(false);
-        actionBar->setIconSize(QSize(16, 16));
-        actionBar->setToolButtonStyle(Qt::ToolButtonTextOnly);
-        actionBar->setContextMenuPolicy(Qt::PreventContextMenu);
-        m_actionBar = actionBar;
+        // The selection's verbs, under the list: a row of push buttons like a
+        // dialog's, below a style-drawn rule, shown only while something is
+        // ticked.
+        m_actionBar = new QWidget;
+        auto *abv = new QVBoxLayout(m_actionBar);
+        abv->setContentsMargins(0, 0, 0, 0);
+        abv->setSpacing(0);
+        auto *actionRule = new QFrame;
+        actionRule->setFrameShape(QFrame::HLine);
+        actionRule->setFrameShadow(QFrame::Sunken);
+        abv->addWidget(actionRule);
+        auto *abh = new QHBoxLayout;
+        abv->addLayout(abh);
         m_actionCount = new QLabel;
-        m_actionCount->setFont(aaSmallFont());
-        m_actionCount->setContentsMargins(kSpaceSm, 0, kSpaceSm, 0);
         m_actionBytes = new QLabel;
-        m_actionBytes->setFont(aaSmallFont());
         m_actionBytes->setForegroundRole(QPalette::PlaceholderText);
-        m_clearSel = new QPushButton(QStringLiteral("Clear"));
+        m_clearSel = new QPushButton(
+            aaThemeIcon({"edit-clear"}, QStyle::SP_DialogResetButton),
+            QStringLiteral("Clear")
+        );
         m_clearSel->setToolTip(QStringLiteral("Clear the current selection"));
-        m_preview = new QPushButton(QStringLiteral("Preview Script"));
-        m_markManualBtn = new QPushButton(QStringLiteral("Mark Manual"));
+        m_preview = new QPushButton(
+            aaThemeIcon({"document-preview", "document-properties"}, QStyle::SP_FileDialogContentsView),
+            QStringLiteral("Preview Script")
+        );
+        m_markManualBtn = new QPushButton(
+            aaThemeIcon({"checkmark", "dialog-ok-apply"}, QStyle::SP_DialogApplyButton),
+            QStringLiteral("Mark Manual")
+        );
         m_markManualBtn->setToolTip(QStringLiteral("Mark selected distro packages as manually installed"));
-        m_updateBtn = new QPushButton(QStringLiteral("Update"));
-        m_deleteBtn = new QPushButton(QStringLiteral("Delete"));
-        actionBar->addWidget(m_actionCount);
-        actionBar->addWidget(m_actionBytes);
-        auto *actionSpacer = new QWidget;
-        actionSpacer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
-        actionBar->addWidget(actionSpacer);
-        actionBar->addWidget(m_clearSel);
-        actionBar->addWidget(m_preview);
-        actionBar->addWidget(m_markManualBtn);
-        actionBar->addWidget(m_updateBtn);
-        actionBar->addWidget(m_deleteBtn);
+        m_updateBtn = new QPushButton(
+            aaThemeIcon({"system-software-update", "software-update-available"}, QStyle::SP_ArrowUp),
+            QStringLiteral("Update")
+        );
+        m_deleteBtn = new QPushButton(
+            aaThemeIcon({"edit-delete"}, QStyle::SP_TrashIcon),
+            QStringLiteral("Delete")
+        );
+        abh->addWidget(m_actionCount);
+        abh->addWidget(m_actionBytes);
+        abh->addStretch(1);
+        abh->addWidget(m_clearSel);
+        abh->addWidget(m_preview);
+        abh->addWidget(m_markManualBtn);
+        abh->addWidget(m_updateBtn);
+        abh->addWidget(m_deleteBtn);
         m_actionBar->hide();
 
         rv->addWidget(tools);
@@ -725,13 +733,11 @@ public:
         outer->addWidget(right);
         outer->setStretchFactor(0, 0);
         outer->setStretchFactor(1, 1);
-        outer->setSizes({220, 960});
+        outer->setSizes({kSidebarWidth, kSidebarWidth * 5});
         setCentralWidget(outer);
 
-        auto *scanMenu = menuBar()->addMenu(QStringLiteral("Scan"));
-        auto *rescanAct = scanMenu->addAction(QStringLiteral("Rescan"));
-        rescanAct->setShortcut(QKeySequence::Refresh);
-        connect(rescanAct, &QAction::triggered, this, &MainWindow::rescan);
+        auto *scanMenu = menuBar()->addMenu(QStringLiteral("&Scan"));
+        scanMenu->addAction(m_rescan);
         scanMenu->addSeparator();
         connect(scanMenu->addAction(QStringLiteral("Scan Home")), &QAction::triggered, this, [this] {
             selectPage(Page::DiskUsage);
@@ -749,8 +755,19 @@ public:
             selectPage(Page::DiskUsage);
             m_diskPage->scanRemote();
         });
-        auto *helpMenu = menuBar()->addMenu(QStringLiteral("Help"));
-        auto *aboutAct = helpMenu->addAction(QStringLiteral("About AppAttic"));
+        scanMenu->addSeparator();
+        auto *quitAct = scanMenu->addAction(
+            aaThemeIcon({"application-exit"}, QStyle::SP_DialogCloseButton),
+            QStringLiteral("Quit")
+        );
+        quitAct->setShortcut(QKeySequence::Quit);
+        quitAct->setMenuRole(QAction::QuitRole);
+        connect(quitAct, &QAction::triggered, this, &QWidget::close);
+        auto *helpMenu = menuBar()->addMenu(QStringLiteral("&Help"));
+        auto *aboutAct = helpMenu->addAction(
+            QApplication::windowIcon(),
+            QStringLiteral("About AppAttic")
+        );
         connect(aboutAct, &QAction::triggered, this, [this] {
             QMessageBox::about(
                 this,
@@ -779,7 +796,7 @@ public:
         connect(m_settingsNav, &QListWidget::itemActivated, this, [openSettings](QListWidgetItem *) {
             openSettings();
         });
-        connect(m_rescan, &QPushButton::clicked, this, &MainWindow::rescan);
+        connect(m_rescan, &QAction::triggered, this, &MainWindow::rescan);
         connect(m_search, &QLineEdit::textChanged, this, [this] {
             // Coalesce fast typing: one filter pass per pause, not per key.
             if (!m_searchDebounce) {
@@ -793,7 +810,7 @@ public:
         connect(m_filter, &QComboBox::currentIndexChanged, this, [this] { fillCurrent(); });
         connect(m_clearSearch, &QPushButton::clicked, this, [this] { m_search->clear(); });
         connect(m_emptyRetry, &QPushButton::clicked, this, &MainWindow::rescan);
-        connect(m_selectAll, &QPushButton::clicked, this, &MainWindow::toggleSelectAll);
+        connect(m_selectAll, &QAction::triggered, this, &MainWindow::toggleSelectAll);
         connect(m_table->selectionModel(), &QItemSelectionModel::currentChanged, this,
                 [this](const QModelIndex &cur, const QModelIndex &) {
                     m_selectedUid = cur.isValid() ? m_model->data(cur, Qt::UserRole).toString() : QString();
@@ -1180,6 +1197,7 @@ private:
         );
         auto *box = new QDialogButtonBox;
         auto *copy = box->addButton(QStringLiteral("Copy"), QDialogButtonBox::ActionRole);
+        copy->setIcon(aaThemeIcon({"edit-copy"}, QStyle::SP_DialogSaveButton));
         connect(copy, &QPushButton::clicked, this, [script, copy] {
             if (QClipboard *cb = QGuiApplication::clipboard()) {
                 cb->setText(script);
@@ -1199,8 +1217,11 @@ private:
             box->addButton(QDialogButtonBox::Close);
             connect(box, &QDialogButtonBox::rejected, dlg, &QDialog::reject);
         } else {
-            box->addButton(QStringLiteral("Cancel"), QDialogButtonBox::RejectRole);
-            box->addButton(runLabel, QDialogButtonBox::AcceptRole);
+            box->addButton(QDialogButtonBox::Cancel);
+            QPushButton *run = box->addButton(runLabel, QDialogButtonBox::AcceptRole);
+            run->setIcon(kind == ScriptKind::Delete ? m_deleteBtn->icon()
+                         : kind == ScriptKind::Update ? m_updateBtn->icon()
+                                                      : m_markManualBtn->icon());
             connect(box, &QDialogButtonBox::rejected, dlg, &QDialog::reject);
             connect(box, &QDialogButtonBox::accepted, dlg, &QDialog::accept);
         }
@@ -1318,42 +1339,26 @@ private:
     QWidget *buildOverview() {
         auto *w = new QWidget;
         auto *v = new QVBoxLayout(w);
-        v->setContentsMargins(0, 0, 0, 0);
-        v->setSpacing(0);
-        auto *stats = new QWidget;
-        auto *sg = new QHBoxLayout(stats);
-        sg->setContentsMargins(kSpaceSm, kSpaceSm, kSpaceSm, kSpaceXs);
-        sg->setSpacing(0);
-        m_statLeftovers = addInstrument(sg, QStringLiteral("Leftovers"));
-        m_statLeftoverData = addInstrument(sg, QStringLiteral("Leftover data"));
-        m_statStale = addInstrument(sg, QStringLiteral("Stale"));
-        m_statOutdated = addInstrument(sg, QStringLiteral("Outdated"));
-        m_statPackages = addInstrument(sg, QStringLiteral("Packages"));
-        m_statInstalled = addInstrument(sg, QStringLiteral("Installed"));
-        m_statScan = addInstrument(sg, QStringLiteral("Last scan"));
-        sg->addStretch();
-        v->addWidget(stats);
+        auto *summary = new QGroupBox(QStringLiteral("Summary"));
+        auto *sg = new QGridLayout(summary);
+        int col = 0;
+        m_statLeftovers = addInstrument(sg, col++, QStringLiteral("Leftovers"));
+        m_statLeftoverData = addInstrument(sg, col++, QStringLiteral("Leftover data"));
+        m_statStale = addInstrument(sg, col++, QStringLiteral("Stale"));
+        m_statOutdated = addInstrument(sg, col++, QStringLiteral("Outdated"));
+        m_statPackages = addInstrument(sg, col++, QStringLiteral("Packages"));
+        m_statInstalled = addInstrument(sg, col++, QStringLiteral("Installed"));
+        m_statScan = addInstrument(sg, col++, QStringLiteral("Last scan"));
+        v->addWidget(summary);
 
-        auto *line = new QFrame;
-        line->setFrameShape(QFrame::HLine);
-        line->setFrameShadow(QFrame::Plain);
-        aaApplyHairline(line, palette());
-        v->addWidget(line);
-
-        auto *cols = new QSplitter(Qt::Horizontal);
-        cols->setChildrenCollapsible(false);
-        cols->setHandleWidth(1);
-        m_ovLeftovers = makeOverviewTree(QStringLiteral("Size"));
-        m_ovStale = makeOverviewTree(QStringLiteral("Size"));
-        m_ovOutdated = makeOverviewTree(QStringLiteral("Version"));
-        cols->addWidget(wrapOverviewCol(QStringLiteral("Largest leftovers"), m_ovLeftovers, &m_ovLeftEmpty));
-        cols->addWidget(wrapOverviewCol(QStringLiteral("Largest stale apps"), m_ovStale, &m_ovStaleEmpty));
-        cols->addWidget(wrapOverviewCol(QStringLiteral("Outdated packages"), m_ovOutdated, &m_ovOutEmpty));
-        cols->setStretchFactor(0, 1);
-        cols->setStretchFactor(1, 1);
-        cols->setStretchFactor(2, 1);
-        cols->setSizes({380, 380, 380});
-        v->addWidget(cols, 1);
+        auto *cols = new QHBoxLayout;
+        m_ovLeftovers = makeOverviewTree(QStringLiteral("Size"), Trailing::Whole);
+        m_ovStale = makeOverviewTree(QStringLiteral("Size"), Trailing::Whole);
+        m_ovOutdated = makeOverviewTree(QStringLiteral("Version"), Trailing::Share);
+        cols->addWidget(wrapOverviewCol(QStringLiteral("Largest leftovers"), m_ovLeftovers, &m_ovLeftEmpty), 1);
+        cols->addWidget(wrapOverviewCol(QStringLiteral("Largest stale apps"), m_ovStale, &m_ovStaleEmpty), 1);
+        cols->addWidget(wrapOverviewCol(QStringLiteral("Outdated packages"), m_ovOutdated, &m_ovOutEmpty), 1);
+        v->addLayout(cols, 1);
         /* Every row here opens the page it came from, from a pointer and from
            the keyboard. `itemClicked` alone left a keyboard or screen-reader
            user with no way in: the tree takes focus, the arrows move the
@@ -1387,129 +1392,113 @@ private:
         return w;
     }
 
-    QLabel *addInstrument(QHBoxLayout *row, const QString &label) {
-        auto *w = new QWidget;
-        auto *v = new QVBoxLayout(w);
-        v->setContentsMargins(kSpaceLg, kSpaceSm, kSpaceLg, kSpaceSm);
-        v->setSpacing(kSpaceTight);
-        auto *l = new QLabel(label.toUpper());
-        l->setFont(aaLabelFont());
+    /// One summary figure: its name in secondary text over the value. Every
+    /// column of the grid stretches alike, so the seven share the width.
+    QLabel *addInstrument(QGridLayout *grid, int column, const QString &label) {
+        auto *l = new QLabel(label);
         l->setForegroundRole(QPalette::PlaceholderText);
         l->setWordWrap(true);
         auto *val = new QLabel(QStringLiteral("unknown"));
-        val->setFont(aaValueFont());
+        val->setFont(aaTitleFont());
         // Wrapping is what lets the row shrink: a plain label's minimum width
         // is its whole text, so seven instruments overflowed the window at
         // small widths and the last ones (Last scan) were cut off with no way
         // to read them. A wrapped label wraps instead.
         val->setWordWrap(true);
-        v->addWidget(l);
-        v->addWidget(val);
-        row->addWidget(w, 0, Qt::AlignTop);
+        grid->addWidget(l, 0, column, Qt::AlignTop);
+        grid->addWidget(val, 1, column, Qt::AlignTop);
+        grid->setColumnStretch(column, 1);
         return val;
     }
 
-    QTreeWidget *makeOverviewTree(const QString &trailing) {
+    enum class Trailing { Whole, Share };
+    QTreeWidget *makeOverviewTree(const QString &trailing, Trailing fit) {
         auto *t = new QTreeWidget;
         // Every row here opens the page it came from. The rows carry their own
         // tooltips (name, what, path), so the affordance is the pointer and
-        // the hint under the column title, not a widget tooltip.
+        // the hint above the list, not a widget tooltip.
         t->setCursor(Qt::PointingHandCursor);
         t->setRootIsDecorated(false);
         t->setUniformRowHeights(true);
         t->setIndentation(0);
         t->setHeaderLabels({QStringLiteral("Name"), QStringLiteral("What"), trailing});
         t->header()->setStretchLastSection(false);
-        // "What" is a sentence. Sizing it to that text pushed Size past the
-        // edge of the pane. Name keeps a readable width, What takes the rest
-        // and elides, and the size stays on screen. The full sentence is the
-        // row's tooltip.
-        t->header()->setMinimumSectionSize(72);
-        t->header()->setSectionResizeMode(0, QHeaderView::Interactive);
-        t->header()->setSectionResizeMode(1, QHeaderView::Stretch);
-        t->header()->setSectionResizeMode(2, QHeaderView::ResizeToContents);
-        t->setColumnWidth(0, 160);
-        t->setFrameShape(QFrame::NoFrame);
+        // The panels are a third of the window each, so nothing here sizes to
+        // its text: "What" is a sentence and a version pair runs long, and
+        // either pushed the rest past the edge. Name and What share the width
+        // and elide; a size stays whole, a version pair takes a share too. The
+        // full text is the row's tooltip.
+        auto *head = t->header();
+        head->setSectionResizeMode(QHeaderView::Stretch);
+        if (fit == Trailing::Whole) head->setSectionResizeMode(2, QHeaderView::ResizeToContents);
         t->setTextElideMode(Qt::ElideRight);
-        t->header()->setHighlightSections(false);
         t->setItemDelegate(new TableRowDelegate(t));
-        t->setColumnHidden(1, false);
         return t;
     }
 
     QWidget *wrapOverviewCol(const QString &title, QTreeWidget *tree, QLabel **emptyOut) {
-        auto *w = new QWidget;
-        auto *v = new QVBoxLayout(w);
-        v->setContentsMargins(0, 0, 0, 0);
-        v->setSpacing(0);
-        auto *h = new QLabel(title);
-        h->setFont(aaSectionFont());
-        h->setContentsMargins(kSpaceLg, kSpaceSm, kSpaceLg, kSpaceXs);
-        // The heading is a QLabel, which a screen reader reads as loose text and
-        // never ties to the table under it. Naming the table with it means
-        // reaching the table says which of the three panels it is.
+        auto *box = new QGroupBox(title);
+        auto *v = new QVBoxLayout(box);
+        // The group title is not tied to the table under it for a screen
+        // reader. Naming the table with it means reaching the table says
+        // which of the three panels it is.
         tree->setAccessibleName(title);
         tree->setAccessibleDescription(
             QStringLiteral("Select a row, then press Enter, to open it on its own page.")
         );
-        auto *rule = new QFrame;
-        rule->setFrameShape(QFrame::HLine);
-        rule->setFrameShadow(QFrame::Plain);
-        aaApplyHairline(rule, palette());
         auto *empty = new QLabel;
         empty->setAlignment(Qt::AlignCenter);
         empty->setWordWrap(true);
-        empty->setContentsMargins(kSpaceLg, kSpaceLg, kSpaceLg, kSpaceLg);
         empty->setForegroundRole(QPalette::PlaceholderText);
-        v->addWidget(h);
-        v->addWidget(rule);
         // The rows are links and nothing says so: a plain list row and a
         // clickable one are drawn the same, and the whole point of the
         // overview is the jump to the item's own page.
-        auto *hint = hintLabel(
+        v->addWidget(hintLabel(
             QStringLiteral("Click a row to open it on its own page, with it selected")
-        );
-        hint->setContentsMargins(kSpaceLg, kSpaceXs, kSpaceLg, kSpaceXs);
-        v->addWidget(hint);
+        ));
         v->addWidget(tree, 1);
         v->addWidget(empty, 1);
         *emptyOut = empty;
-        return w;
+        return box;
     }
 
     QWidget *buildSettings() {
+        // One column of group boxes, centered once the window is wider than a
+        // comfortable line, and scrolled when it is shorter than the column.
+        auto *scroll = new QScrollArea;
+        scroll->setWidgetResizable(true);
+        scroll->setFrameShape(QFrame::NoFrame);
         auto *w = new QWidget;
-        auto *v = new QVBoxLayout(w);
-        v->setContentsMargins(kSpaceLg, kSpaceLg, kSpaceLg, kSpaceLg);
-        v->setSpacing(kSpaceLg);
-        auto *row = new QHBoxLayout;
-        row->setSpacing(kSpaceLg * 2);
+        auto *center = new QHBoxLayout(w);
+        auto *column = new QWidget;
+        column->setMaximumWidth(kSettingsMaxWidth);
+        center->addStretch();
+        center->addWidget(column, 1);
+        center->addStretch();
+        auto *v = new QVBoxLayout(column);
+        v->setContentsMargins(0, 0, 0, 0);
 
-        auto scanCol = section(QStringLiteral("Scan"));
-        auto *scanHint = hintLabel(
+        auto *scanBox = new QGroupBox(QStringLiteral("Scan"));
+        auto *scanLay = new QVBoxLayout(scanBox);
+        scanLay->addWidget(hintLabel(
             QStringLiteral(
                 "This Linux scan lists leftover folders, unused packages, and outdated packages. Installed system apps are not part of this scan."
             )
-        );
-        scanCol.second->addWidget(scanHint);
+        ));
 
-        auto delCol = section(QStringLiteral("Deletion"));
+        auto *delBox = new QGroupBox(QStringLiteral("Deletion"));
+        auto *delLay = new QVBoxLayout(delBox);
         m_confirmBox = new QCheckBox(QStringLiteral("Confirm before running"));
         m_confirmBox->setChecked(true);
-        auto *delHint = hintLabel(
+        delLay->addWidget(m_confirmBox);
+        delLay->addWidget(hintLabel(
             QStringLiteral(
                 "Shows an alert before rm, package remove, or updates. Off runs the script immediately."
             )
-        );
-        delCol.second->addWidget(m_confirmBox);
-        delCol.second->addWidget(delHint);
+        ));
 
-        auto ignCol = section(QStringLiteral("Ignored leftovers"));
-        QFont small = aaSmallFont();
-        auto *ignListHost = new QWidget;
-        auto *ilv = new QVBoxLayout(ignListHost);
-        ilv->setContentsMargins(0, 0, 0, 0);
-        ilv->setSpacing(kSpaceXs);
+        auto *ignBox = new QGroupBox(QStringLiteral("Ignored leftovers"));
+        auto *ilv = new QVBoxLayout(ignBox);
         m_ignoredEmpty = hintLabel(
             QStringLiteral("None. Ignore a leftover from its inspector to hide it on later scans.")
         );
@@ -1517,41 +1506,39 @@ private:
         // hidden leftover comes back, and a path the reader cannot see is one
         // they cannot restore.
         m_ignoredList = new QListWidget;
-        m_ignoredList->setFont(small);
         m_ignoredList->setToolTip(
             QStringLiteral("Select a path, then press Show Again, to show that leftover in the list")
         );
         m_ignoredList->setAccessibleName(QStringLiteral("Hidden leftovers"));
-        m_ignoredList->setMaximumHeight(aaRowPx(m_ignoredList) * 6 + 8);
-        m_ignoredList->setMinimumWidth(220);
-        aaApplySourceList(m_ignoredList);
         ilv->addWidget(m_ignoredEmpty);
-        ilv->addWidget(m_ignoredList, 1);
+        ilv->addWidget(m_ignoredList);
         // The double click is the quick way in, but it is a gesture nothing on
         // screen names. The button is the visible way back, for a path the
         // reader cannot double-click, and for a pointer or keyboard that
         // never sends one.
-        auto *ignHint = hintLabel(
+        ilv->addWidget(hintLabel(
             QStringLiteral(
                 "Select a path, then press Show Again, to show that leftover in the list."
             )
-        );
-        ilv->addWidget(ignHint);
+        ));
         auto *ignButtons = new QHBoxLayout;
-        ignButtons->setContentsMargins(0, 0, 0, 0);
-        ignButtons->setSpacing(kSpaceSm);
-        m_showIgnored = new QPushButton(QStringLiteral("Show Again"));
+        m_showIgnored = new QPushButton(
+            aaThemeIcon({"view-visible", "edit-undo"}, QStyle::SP_DialogResetButton),
+            QStringLiteral("Show Again")
+        );
         m_showIgnored->setToolTip(
             QStringLiteral("Show the selected ignored leftover in the list again")
         );
         m_showIgnored->setEnabled(false);
+        m_clearIgnored = new QPushButton(
+            aaThemeIcon({"edit-clear-all", "edit-clear"}, QStyle::SP_DialogResetButton),
+            QStringLiteral("Clear ignored leftovers")
+        );
+        m_clearIgnored->setToolTip(QStringLiteral("Show every ignored leftover in the list again"));
         ignButtons->addWidget(m_showIgnored);
+        ignButtons->addWidget(m_clearIgnored);
         ignButtons->addStretch();
         ilv->addLayout(ignButtons);
-        m_clearIgnored = new QPushButton(QStringLiteral("Clear ignored leftovers"));
-        m_clearIgnored->setToolTip(QStringLiteral("Show every ignored leftover in the list again"));
-        ignCol.second->addWidget(ignListHost, 1);
-        ignCol.second->addWidget(m_clearIgnored);
         /* The backup is the only copy of this list once settings.json stops
            reading, and there is no other way back to it: a settings file that
            will not parse is one the window refuses to overwrite, so the list
@@ -1559,22 +1546,24 @@ private:
            only in the error bar because that bar is dismissible, and a
            dismissed bar would leave the list unreachable. Disabled with the
            reason on the tooltip when there is nothing to put back. */
-        m_restoreSettings = new QPushButton(QStringLiteral("Restore settings from backup"));
+        m_restoreSettings = new QPushButton(
+            aaThemeIcon({"document-revert"}, QStyle::SP_BrowserReload),
+            QStringLiteral("Restore settings from backup")
+        );
         m_restoreSettings->setToolTip(QStringLiteral(
             "Put settings.json.bak back in place of the settings file, and keep the file "
             "being replaced as settings.json.bad"
         ));
-        ignCol.second->addWidget(m_restoreSettings);
+        ilv->addWidget(m_restoreSettings, 0, Qt::AlignLeading);
 
-        row->addWidget(scanCol.first, 1);
-        row->addWidget(delCol.first, 1);
-        row->addWidget(ignCol.first, 1);
-        v->addLayout(row);
-        v->addStretch();
-        auto *ver = new QLabel(QStringLiteral("AppAttic " APPATTIC_VERSION));
-        ver->setFont(small);
-        ver->setForegroundRole(QPalette::PlaceholderText);
+        v->addWidget(scanBox);
+        v->addWidget(delBox);
+        v->addWidget(ignBox);
+        // Stretch 1, so the spare height lands here and not inside a group.
+        v->addStretch(1);
+        auto *ver = hintLabel(QStringLiteral("AppAttic " APPATTIC_VERSION));
         v->addWidget(ver);
+        scroll->setWidget(w);
 
         connect(m_confirmBox, &QCheckBox::toggled, this, [this](bool on) {
             m_confirmDelete = on;
@@ -1608,18 +1597,7 @@ private:
         connect(m_restoreSettings, &QPushButton::clicked, this, [this] {
             restoreSettingsFromBackup();
         });
-        return w;
-    }
-
-    std::pair<QWidget *, QVBoxLayout *> section(const QString &title) {
-        auto *w = new QWidget;
-        auto *v = new QVBoxLayout(w);
-        v->setContentsMargins(0, 0, 0, 0);
-        v->setSpacing(kSpaceSm);
-        auto *t = new QLabel(title);
-        t->setFont(aaSectionFont());
-        v->addWidget(t);
-        return {w, v};
+        return scroll;
     }
 
     QLabel *hintLabel(const QString &text) {
@@ -1694,8 +1672,7 @@ private:
 
     void fillCurrent() {
         const Page page = currentPage();
-        if (m_pageTitle) m_pageTitle->setText(pageTitle(page));
-        // The title bar and the task switcher entry name the page too, so the
+        // The title bar and the task switcher entry name the page, so the
         // window a screenshot or an alt-tab shows says where the user is.
         setWindowTitle(pageTitle(page) + QStringLiteral(" · AppAttic"));
         refreshSidebarCounts();
@@ -1709,12 +1686,14 @@ private:
             if (act) act->setVisible(on);
             if (w) w->setVisible(on);
         };
+        // Settings has no list verbs and Disk Usage carries its own toolbar,
+        // so the list toolbar leaves with them. Rescan stays in the Scan menu.
+        m_tools->setVisible(list || overview);
         vis(m_searchAct, m_search, list);
         vis(m_filterAct, m_filter, page == Page::Packages);
-        vis(m_selectAllAct, m_selectAll, list);
-        vis(m_rescanAct, m_rescan, !settings && !disk);
-        vis(m_countAct, m_count, list || overview || scanLive);
-        vis(m_scanBarAct, m_scanBar, scanLive);
+        m_selectAll->setVisible(list);
+        m_count->setVisible(list || overview || scanLive);
+        m_scanBar->setVisible(scanLive);
         /* The search box and the Kind box belong to the page that is on screen.
            Both were left holding their value when the window left the list, so
            a term typed on Leftovers was still filtering Outdated on the way
@@ -1829,7 +1808,7 @@ private:
                 if (a.bytes != b.bytes) return a.bytes > b.bytes;
                 return a.uid() < b.uid();
             });
-            const int n = qMin(12, rows.size());
+            const int n = qMin(kOverviewRows, int(rows.size()));
             for (int i = 0; i < n; ++i) {
                 const Finding &f = rows[i];
                 auto *it = new QTreeWidgetItem(tree);
@@ -1964,6 +1943,15 @@ private:
         const QString uid = f.uid();
         const bool markedCleanup = m_marked.contains(uid);
         const bool markedKeep = m_markedManual.contains(uid);
+        if (role == FindingModel::SortRole) {
+            // Byte counts and timestamps sort by value, not by their labels:
+            // "2 KB" is not after "10 MB", and a localised date is not in
+            // calendar order. Column 0 sorts the ticked rows together.
+            if (column == 0) return qlonglong(markedCleanup || markedKeep ? 1 : 0);
+            if (column == 4 && page != Page::Outdated) return qlonglong(f.bytes);
+            if (column == 3 && (page == Page::Leftovers || page == Page::Stale)) return f.mtime;
+            return cellData(ctx, f, child, column, Qt::DisplayRole).toString();
+        }
         if (!child.isEmpty()) {
             const bool childMarked = m_marked.contains(packageChildMarkKey(uid, child));
             if (column == 0) {
@@ -2176,6 +2164,18 @@ private:
         // Columns sized once now that the model holds every row. The stretched
         // last column is left alone.
         for (int c = 1; c + 1 < headers.size(); ++c) m_table->resizeColumnToContents(c);
+        // A page opens in its fill order, largest first, which is the Size
+        // column sorted descending; Outdated has no size column and opens
+        // unsorted. A header click re-sorts, and that order survives refills
+        // of the same page.
+        QHeaderView *head = m_table->header();
+        if (page != m_sortPage) {
+            const QSignalBlocker block(head);
+            if (page == Page::Outdated) head->setSortIndicator(-1, Qt::AscendingOrder);
+            else head->setSortIndicator(int(headers.size()) - 1, Qt::DescendingOrder);
+            m_sortPage = page;
+        }
+        m_model->sort(head->sortIndicatorSection(), head->sortIndicatorOrder());
         QModelIndex select = m_model->indexOfUid(m_selectedUid, m_selectedChild);
         if (!select.isValid() && !rows.isEmpty()) select = m_model->index(0, 0, QModelIndex());
         finishFill(page, rows, select);
@@ -2272,7 +2272,6 @@ private:
         }
         m_selectAll->setText(allMarked(page, rows) ? QStringLiteral("Deselect All") : QStringLiteral("Select All"));
         const bool showSelect = anyMarkable && !scanningEmpty;
-        if (m_selectAllAct) m_selectAllAct->setVisible(showSelect);
         m_selectAll->setVisible(showSelect);
         m_selectAll->setEnabled(showSelect && !m_scanning);
         if (m_table->isVisible()) rebuildInspector();
@@ -2878,30 +2877,15 @@ private:
     }
 
     void clearInspector() {
-        m_factKeys.clear();
+        m_facts = nullptr;
         while (QLayoutItem *item = m_inspectorLay->takeAt(0)) {
             if (item->widget()) item->widget()->deleteLater();
             delete item;
         }
     }
 
-    /// One width for every fact key, from the widest label this inspector drew.
-    /// Measuring one hardcoded English word instead truncates every other label
-    /// the moment a translation is longer, and the uppercase pass widens them
-    /// further (German "ß" uppercases to "SS").
-    void sizeFactKeys() {
-        const QFontMetrics fm(aaLabelFont());
-        int px = 0;
-        for (const QLabel *k : m_factKeys) {
-            px = qMax(px, fm.horizontalAdvance(k->text()));
-        }
-        if (px <= 0) return;
-        for (QLabel *k : m_factKeys) k->setFixedWidth(px + 12);
-    }
-
     /// A named type role, never a point size: the inspector is built from the
-    /// same scale as every other pane, so a size typed here would be the one
-    /// level on this page that can drift from it.
+    /// desktop's own fonts like every other pane.
     QLabel *inspectorLabel(const QString &text, const QFont &font, const QColor &color) {
         auto *l = new QLabel(text);
         l->setFont(font);
@@ -2919,19 +2903,21 @@ private:
         return l;
     }
 
+    /// One "Label: value" row of the inspector's form. The style places and
+    /// aligns the label column (right-aligned under Breeze, left under
+    /// Fusion), so the facts read like any other properties panel.
     void addFact(const QString &label, const QString &value, const QColor &color, bool mono = false) {
-        auto *row = new QWidget;
-        auto *h = new QHBoxLayout(row);
-        h->setContentsMargins(0, 0, 0, 0);
-        h->setSpacing(kSpaceMd);
-        const Tone t = toneFrom(palette());
-        auto *k = inspectorLabel(label.toUpper(), aaLabelFont(), t.dim);
-        k->setAlignment(Qt::AlignTrailing | Qt::AlignTop);
-        m_factKeys.append(k);
+        if (!m_facts) {
+            auto *host = new QWidget;
+            m_facts = new QFormLayout(host);
+            m_facts->setContentsMargins(0, 0, 0, 0);
+            m_facts->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
+            m_inspectorLay->addWidget(host);
+        }
         auto *v = inspectorLabel(value, mono ? aaMonoFont() : aaBodyFont(), color);
-        h->addWidget(k);
-        h->addWidget(v, 1);
-        m_inspectorLay->addWidget(row);
+        auto *k = new QLabel(QStringLiteral("%1:").arg(label));
+        k->setBuddy(v);
+        m_facts->addRow(k, v);
     }
 
     void rebuildInspector() {
@@ -3037,7 +3023,6 @@ private:
         }
         if (!f->children.isEmpty()) addFact(QStringLiteral("Depends"), f->children.join(QLatin1Char('\n')), t.text, true);
 
-        sizeFactKeys();
         m_inspectorLay->addStretch();
 
         QCheckBox *inc = nullptr;
@@ -3112,17 +3097,23 @@ private:
             });
         }
         if (!f->path.isEmpty()) {
-            auto *reveal = new QPushButton(QStringLiteral("Show in Files"));
+            auto *reveal = new QPushButton(
+                aaThemeIcon({"document-open-folder", "folder-open"}, QStyle::SP_DirOpenIcon),
+                QStringLiteral("Show in Files")
+            );
             const QString path = f->path;
             connect(reveal, &QPushButton::clicked, this, [path] {
                 const QFileInfo fi(path);
                 const QString dir = fi.isDir() ? path : fi.absolutePath();
                 QDesktopServices::openUrl(QUrl::fromLocalFile(dir));
             });
-            m_inspectorLay->addWidget(reveal);
+            m_inspectorLay->addWidget(reveal, 0, Qt::AlignLeading);
         }
         if (page == Page::Leftovers) {
-            auto *ign = new QPushButton(QStringLiteral("Ignore leftover"));
+            auto *ign = new QPushButton(
+                aaThemeIcon({"view-hidden"}, QStyle::SP_DialogDiscardButton),
+                QStringLiteral("Ignore leftover")
+            );
             const Finding copy = *f;
             connect(ign, &QPushButton::clicked, this, [this, copy] {
                 for (const QString &k : leftoverIgnoreKeys(copy)) m_ignored.insert(pathIdentityKey(k));
@@ -3144,7 +3135,7 @@ private:
                     aaAnnounce(m_stack, hidden);
                 }
             });
-            m_inspectorLay->addWidget(ign);
+            m_inspectorLay->addWidget(ign, 0, Qt::AlignLeading);
         }
     }
 
@@ -3520,7 +3511,7 @@ private:
 
        A `QToolBar` does not shrink what it cannot fit: it moves the tail into
        the overflow chevron, and the tail is always the rightmost items, which
-       here are Search, Select All and Rescan on the list pages and the size
+       here are the Kind filter and Search on the list pages and the size
        pickers, the file-system checkbox and the search field on Disk Usage. A
        800px minimum, narrower than any of those toolbars need, therefore hid
        the primary action behind a chevron on the size the app advertised as
@@ -3528,13 +3519,13 @@ private:
        search field.
 
        So the minimum is the widest page toolbar's real content width, plus the
-       220px sidebar, plus the margin the splitter reserves for its handle and
+       sidebar at its narrowest, plus the margin the splitter reserves for its handle and
        the chevron button Qt draws once anything is eligible to overflow. The
-       page toolbars elide their title and breadcrumb first (see
+       Disk Usage toolbar elides its breadcrumb first (see
        aaElidableToolbarLabel), so between this minimum and a narrow laptop
        window the information yields and the controls stay on screen. */
     void setMinimumWidthForToolbars() {
-        const int sidebar = kSidebarWidth;
+        const int sidebar = kSidebarMinWidth;
         const int chrome = 40;  // splitter handle, layout margin, overflow chevron
         int needed = aaToolbarContentWidth(m_tools);
         if (m_diskPage) needed = qMax(needed, m_diskPage->requiredWidth());
@@ -3558,8 +3549,6 @@ private:
         resetWidgetPalette(m_ovStale);
         resetWidgetPalette(m_ovOutdated);
         resetWidgetPalette(m_diskPage);
-        if (m_sidebar) aaApplySourceList(m_sidebar);
-        if (m_settingsNav) aaApplySourceList(m_settingsNav);
         m_applyingAppearance = false;
     }
 
@@ -3775,6 +3764,12 @@ private:
             it->setData(Qt::UserRole, e.second);
             it->setToolTip(plainTooltip(e.second));
         }
+        // Up to kIgnoredVisibleRows rows tall, then it scrolls, so a long
+        // list does not push the rest of Settings off screen.
+        const int rows = qMin(int(entries.size()), kIgnoredVisibleRows);
+        m_ignoredList->setFixedHeight(
+            m_ignoredList->sizeHintForRow(0) * rows + 2 * m_ignoredList->frameWidth()
+        );
         m_ignoredList->setToolTip(
             localeCount(m_ignored.size())
             + QStringLiteral(" hidden. Select a path, then press Show Again, to show that leftover in the list.")
@@ -3785,7 +3780,6 @@ private:
     QListWidget *m_sidebar = nullptr;
     QToolBar *m_tools = nullptr;
     QListWidget *m_settingsNav = nullptr;
-    QLabel *m_pageTitle = nullptr;
     QStackedWidget *m_stack = nullptr;
     DiskPage *m_diskPage = nullptr;
     QTreeView *m_table = nullptr;
@@ -3801,21 +3795,18 @@ private:
     QScrollArea *m_inspectorScroll = nullptr;
     QWidget *m_inspectorHost = nullptr;
     QVBoxLayout *m_inspectorLay = nullptr;
-    QVector<QLabel *> m_factKeys;
+    /// The current selection's facts, rebuilt with the inspector.
+    QFormLayout *m_facts = nullptr;
     QLabel *m_count = nullptr;
     QProgressBar *m_scanBar = nullptr;
-    QAction *m_countAct = nullptr;
-    QAction *m_scanBarAct = nullptr;
     QAction *m_searchAct = nullptr;
     QAction *m_filterAct = nullptr;
-    QAction *m_selectAllAct = nullptr;
-    QAction *m_rescanAct = nullptr;
     QLabel *m_error = nullptr;
     QLineEdit *m_search = nullptr;
     QTimer *m_searchDebounce = nullptr;
     QComboBox *m_filter = nullptr;
-    QPushButton *m_selectAll = nullptr;
-    QPushButton *m_rescan = nullptr;
+    QAction *m_selectAll = nullptr;
+    QAction *m_rescan = nullptr;
     QWidget *m_actionBar = nullptr;
     QLabel *m_actionCount = nullptr;
     QLabel *m_actionBytes = nullptr;
@@ -3880,6 +3871,10 @@ private:
     bool m_includeSystemOn = false;
     bool m_applyingAppearance = false;
     bool m_settingsError = false;
+    /// The list page whose default order the header shows. A page opens in
+    /// the order its fill gives it; a header click re-sorts until the page
+    /// changes.
+    Page m_sortPage = Page::Overview;
 };
 
 #ifndef NDEBUG
@@ -4057,7 +4052,6 @@ static void applyAppIdentity() {
     if (QIcon::themeName().isEmpty()) {
         QIcon::setThemeName(QStringLiteral("breeze"));
     }
-    aaLoadAppFonts();
     // Every widget reads its colours from the application palette, so the
     // placeholder-text contrast floor is set here, once, rather than on each
     // of the labels that use the role.

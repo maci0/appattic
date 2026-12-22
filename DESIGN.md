@@ -8,10 +8,6 @@ colors:
   darkChrome: "#2e2e2e"
   text: "#1f1f1f"
   darkText: "#f5f5f5"
-  dim: "#525252"
-  darkDim: "#adadad"
-  hairline: "#c2c2c2"
-  darkHairline: "#4c4c4c"
   blue: "#0a84ff"
   red: "#ff453a"
   yellow: "#ffd60a"
@@ -35,51 +31,21 @@ typography:
     fontSize: "13px"
     fontWeight: 600
     lineHeight: 1.2
-  label:
-    fontFamily: "system-ui, -apple-system, sans-serif"
-    fontSize: "11px"
-    fontWeight: 600
-    lineHeight: 1.2
-    transform: "uppercase"
-    letterSpacing: "1.15px (Qt absolute spacing; macOS uppercases only)"
-  value:
-    fontFamily: "system-ui, -apple-system, sans-serif"
-    fontSize: "15px"
-    fontWeight: 600
-    lineHeight: 1.2
-    fontFeature: "tnum"
   mono:
     fontFamily: "ui-monospace, SFMono-Regular, monospace"
     fontSize: "13px"
     fontWeight: 400
     lineHeight: 1.35
-  display:
-    fontFamily: "Michroma"
-    fontSize: "body + 4pt"
-    fontWeight: 400
-    letterSpacing: "102% (Qt page title; Linux shell only)"
-  displaySection:
-    fontFamily: "Michroma"
-    fontSize: "body + 2pt"
-    fontWeight: 400
-    letterSpacing: "102% (Qt section title; Linux shell only)"
-spacing:
-  tight: "2px"
-  xs: "4px"
-  sm: "8px"
-  md: "12px"
-  lg: "16px"
 rounded:
   sm: "4px"
   md: "6px"
 components:
   sidebar:
     textColor: "{colors.text}"
-    width: "220px"
+    width: "210px ideal on macOS, 200px opening width on Qt"
   detail:
     backgroundColor: "{colors.bg}"
     textColor: "{colors.text}"
-    padding: "16px"
 ---
 
 # Design System: AppAttic
@@ -102,33 +68,29 @@ Brand is the product language (leftovers, stale, outdated).
 
 ## Colors
 
-The macOS window uses system colors only (window, sidebar material, `.secondary` text, `.bar` material under the action bar); `Theme.swift` adds nothing but the status colors. Qt list and inspector fill is white in light mode and `#1e1e1e` in dark mode, and the sidebar is a source-list `QListWidget`. Qt secondary text is `#525252` in light mode and `#aeaeae` in dark mode (`toneFrom` in `ui/linux-qt/main.cpp`). The front-matter `darkDim` (`#adadad`) is the dark secondary token. It is one step off the Qt byte.
+The macOS window uses system colors only (window, sidebar material, `.secondary` text, `.bar` material under the action bar); `Theme.swift` adds nothing but the status colors. The Qt window takes every other color from the desktop's `QPalette`: lists, the sidebar, and the inspector fill with `Base`, chrome with `Window`, and secondary text is `PlaceholderText` (`toneFrom` in `ui/linux-qt/main.cpp`). A theme whose placeholder color misses 4.5:1 against `Window` or `Base` gets it stepped toward `Text` until it clears (`aaPaletteWithReadablePlaceholder` in `ui/linux-qt/uistyle.h`). The style draws frames, separators, and group boxes; the window sets no separator color of its own.
 
 Interactive accent is system blue. Status colors: red for orphaned and REMOVE, amber for REVIEW, shadow, and an outdated version, green for KEEP. Rows also carry a text status.
 
 The three status colors are the same bytes in the AppKit window (`Theme.swift`), the Qt window (`toneFrom`), and the CLI (`CliTone` in `CLIParse.swift`). Light: REMOVE `#c01c28`, REVIEW `#9e6600`, KEEP `#1c6e30`. Dark: REMOVE `#ff453a`, REVIEW `#ffd60a`, KEEP `#30d158`. Light KEEP used to be `#248a3d` in the AppKit window and the CLI (4.40:1 on white). It now matches the Qt green. `testLightTonesClearTheContrastFloor` in `tests/AppAtticScanTests/CLIParseTests.swift` measures the light CLI tones against 4.5:1 on white. The CLI reads `COLORFGBG` and falls back to the light set.
 
-Qt row and pane separators are the hairline pair (`#c2c2c2`, `#4c4c4c`): `aaHairlineColor` in `uistyle.h` paints `QColor(194, 194, 194)` and `QColor(76, 76, 76)`.
-
 The product mark (`packaging/appattic.svg`) uses dark fill `#1e1e1e`, dark chrome `#2e2e2e`, accent `#0a84ff`, KEEP `#30d158`, and REMOVE `#ff453a`.
 
 ## Typography
 
-macOS uses the system text styles that `Table`, `Form`, and `List` apply, with no custom sizes; inspector paths use `.callout.monospaced()`. Linux Qt uses Selawik when it is installed, otherwise Segoe UI, Segoe UI Variable, or the desktop UI font (`aaLoadAppFonts`). Page and section titles use bundled Michroma (OFL). If Michroma did not load, those titles fall back to the DemiBold application font. Instrument and inspector labels are small and uppercase. Qt also tracks labels at 1.15px absolute spacing. Values sit under those labels at body size plus two points, DemiBold, with tabular figures on sizes (Qt 6.7 and later). Paths and scripts use the desktop fixed-width font.
+macOS uses the system text styles that `Table`, `Form`, and `List` apply, with no custom sizes; inspector paths use `.callout.monospaced()`. Linux Qt uses the desktop's fonts and bundles none. The `aa*Font` functions in `ui/linux-qt/uistyle.h` name the roles: body is the application font, small is `QFontDatabase::SmallestReadableFont`, mono is `QFontDatabase::FixedFont`, title is the application font at DemiBold, and numeric adds tabular figures (Qt 6.7 and later). Overview totals are title-weight values under sentence-case labels in secondary text. Inspector facts are a `QFormLayout` of "Label:" and value. Paths and scripts use the fixed-width font.
 
-The `aa*Font` functions in `ui/linux-qt/uistyle.h` name the roles: body, small, title, label, value, mono. Qt derives each role from the desktop application font. `aaSmallFont` steps one point down when the application font is at least 12pt. The two display steps (`aaPageFont` at plus four points, `aaSectionFont` at plus two) exist only on Qt, with letter spacing at 102 percent. A desktop set to a large text size keeps those titles above the body text they label.
+On macOS, spacing comes from the system containers. On Qt, it comes from the style: layouts keep their default margins and spacing, and `aaStyleMargins` reads `PM_Layout*Margin` where a pane sets its own. Widths that scale with text are character counts (`kSearchFieldChars`, `kHintLineChars`).
 
-On macOS, spacing comes from the system containers. On Qt, `kSpaceTight`, `kSpaceXs`, `kSpaceSm`, `kSpaceMd`, `kSpaceLg` in `uistyle.h` are one scale: 2, 4, 8, 12, 16. A gap, margin, or padding is a step on it. A wider gap, such as 32 between the settings columns, is a step times a count.
-
-The Linux sidebar is a source list (window fill, theme icons, style-drawn rows) with Settings pinned at the bottom. The detail pane carries a Michroma page title. Toolbars are `QToolBar`.
+The Linux sidebar is a `QListWidget` on the `Base` fill with theme icons (`aaThemeIcon`: freedesktop names, then a `QStyle` standard pixmap) and Settings pinned at the bottom. Toolbars are `QToolBar` with icon and text.
 
 ## Layout
 
 macOS is a `NavigationSplitView`: a `.sidebar` `List` with SF Symbol rows and count badges in Review and Tools sections, plus detail. The window title is the page name and the subtitle is the count and scan status. The toolbar holds scan progress, the Packages filter, Select All, Rescan (⌘R), and `.searchable` search. List pages are a `Table` (checkbox, name, secondary columns, size) beside a fixed-width grouped-`Form` inspector (`inspectorWidth` in `ContentView.swift`). No `HSplitView` there: it sizes the table past its visible pane and clips the last column. The action bar (count, size, Delete…) sits on `.bar` material when something is checked. Settings is a grouped `Form` in its own window.
 
-Linux puts the page name in the Michroma title. Detail is a compact toolbar (search, Select All, Rescan), then content, then a status bar when something is checked. Content insets are 16.
+Linux is a `QSplitter`: sidebar, then the page. Overview and the list pages have a toolbar: Rescan, then on list pages Select All, and the Packages Kind combo and search at the trailing edge. Settings has none, and Disk Usage carries its own; Rescan stays in the Scan menu (F5). On the Disk Usage toolbar, Stop, Rescan, Up, and Open show the icon alone with the name in the tooltip, so the toolbar fits the default window; Move to Trash keeps its label. A list page is a sortable `QTreeView` beside an inspector in a second `QSplitter`; clicking a header sorts by that column, and each page opens sorted by size, largest first. Outdated has no size column and opens in that same fill order with no sort indicator. The action bar (count, size, Delete and the other verbs) sits under the list when something is checked. The row count and scan progress sit at the trailing edge of the status bar. Settings is a centered column of `QGroupBox` sections (Scan, Deletion, Ignored leftovers) in a scroll area.
 
-Overview is one row of instruments (uppercase label, value, semantic color on leftovers), then three dense lists. The Linux Installed instrument stays "Not scanned" (`linuxInstalledInstrumentText` in `ui/linux-qt/finding.cpp`). Empty structure stays visible while a scan runs. While a scan is running and that page has no rows yet, totals read as in progress and lists show the current plugin plus N/M.
+Overview is a Summary group of totals (label, value, semantic color on leftovers), then three dense lists in group boxes. The Linux Installed instrument stays "Not scanned" (`linuxInstalledInstrumentText` in `ui/linux-qt/finding.cpp`). Empty structure stays visible while a scan runs. While a scan is running and that page has no rows yet, totals read as in progress and lists show the current plugin plus N/M.
 
 Sidebar items: Overview, Leftovers, Stale Apps, Outdated, Packages, Disk Usage, and Settings on Linux. macOS opens Settings as a `Settings` scene (⌘,, `SettingsView.swift`), and `APPATTIC_PAGE=settings` opens it over the overview. Disk Usage is a device list plus a scan view (tree, rings or treemap, allocated vs apparent, this-file-system-only). Charts are native Qt painting on Linux (`DiskChart` in `ui/linux-qt/diskchart.cpp`). Fills scale value and saturation from the window palette, the highlight color marks the selection, and each cell label uses the better of black or white. macOS shows the tree and the devices. Delete from Disk Usage is Move to Trash after its own confirm, on both shells (`DiskUsageView.swift`, `DiskPage::trashSelected`). That confirm is separate from `confirmDelete`.
 
@@ -154,7 +116,7 @@ The Swift CLI and the macOS UI reuse a fresh scan cache. The toolbar status read
 
 ## Elevation and depth
 
-Flat native window. The sidebar uses the platform source-list material (AppKit sidebar material, Qt `QListWidget`). Detail and inspector share the list fill. The selection bar is window chrome, like Finder's status bar.
+Flat native window. The sidebar uses the platform list material (AppKit sidebar material, Qt `QListWidget` on `Base`). Detail and inspector share the list fill. Qt panes are split by the style's own splitter handle and grouped by its `QGroupBox` frame. The selection bar is window chrome, like Finder's status bar.
 
 ## Shapes
 
@@ -164,9 +126,9 @@ Platform controls. No custom pills or metric cards.
 
 ### Sidebar
 
-Tappable source-list rows. Changing selection switches the detail pane. Do not use AppKit `List` for this sidebar.
+Tappable sidebar rows. Changing selection switches the detail pane. Do not use AppKit `List` for this sidebar.
 
-Toolbar tools: Rescan always. Search on Leftovers, Stale Apps, Outdated, and Packages. Select All on leftover, stale, outdated, and packages lists (updatable Homebrew, Flatpak, apt, pacman, AUR, dnf, yum, and zypper rows on Outdated). The count of visible rows sits on the leading edge in 11pt secondary text. On macOS, when a scan is not running, the status line next to that count can show the cache age above. A running scan replaces it with the current plugin and N/M, and a compact progress bar. Empty search results say what missed and offer Clear search. Action buttons stay disabled while a scan or a script is running.
+Toolbar tools: Rescan always. Search on Leftovers, Stale Apps, Outdated, and Packages. Select All on leftover, stale, outdated, and packages lists (updatable Homebrew, Flatpak, apt, pacman, AUR, dnf, yum, and zypper rows on Outdated). The count of visible rows sits in the window subtitle on macOS and at the trailing edge of the status bar on Linux. On macOS, when a scan is not running, the status line next to that count can show the cache age above. A running scan replaces it with the current plugin and N/M, and a compact progress bar. Empty search results say what missed and offer Clear search. Action buttons stay disabled while a scan or a script is running.
 
 ### Tables and rows
 
@@ -178,12 +140,12 @@ When `confirmDelete` is on, Delete and Update use a system alert, and the script
 
 ## Do
 
-- Keep density at native utility scale: macOS system text styles, Linux Selawik or the desktop font, Michroma titles on Linux, compact rows.
-- Let the Linux Qt style draw sidebar rows, toolbars, and table headers. Overlay only the count.
+- Keep density at native utility scale: system text styles on macOS, the desktop's fonts on Linux, compact rows.
+- Let the Linux Qt style and palette draw sidebar rows, toolbars, table headers, group boxes, and splitters. Overlay only the sidebar count.
 - Keep missing numbers on screen (`unknown`, `Not scanned`).
 - Spend color on leftover and remove (red), review, shadow, and outdated (amber), and keep (green).
 - Keep scan and `rm` off the main thread.
-- Pin sidebar items to the top of the pane (Settings pinned under the source list on Linux).
+- Pin sidebar items to the top of the pane (Settings pinned under the page list on Linux).
 
 ## Don't
 
