@@ -15,7 +15,7 @@ The CLI deletes nothing you have not seen: cleanup is a shell script it prints f
 |---|---|---|
 | `appattic` CLI and the `AppAtticScan` Swift library | macOS, Linux | Works. Built and tested in CI on Ubuntu 24.04, a Swift 5.10.1 jammy container, Arch, and macOS |
 | `appattic-qt` window (C++ Qt 6 Widgets, scans through the Zig WASM core in [`core/`](core/README.md)) | Linux | Works. Linked and smoke-tested in CI on Ubuntu and Arch; released as an x86_64 AppImage |
-| `AppAtticUI` window (SwiftCrossUI on AppKit) | macOS | Source present, outside the pinned build. SwiftCrossUI needs Swift 6; `./build.sh` enforces 5.10.1 and falls back to the CLI. A separate Swift 6 build setup is required. Not built in CI or released |
+| `AppAtticUI` window (SwiftUI) | macOS | Works. `./build.sh` builds `AppAttic.app` with the host's Xcode or Command Line Tools Swift. Not built in CI or released |
 
 The CLI and the Linux window run two scanners ([`core/README.md`](core/README.md), "Mirror rule"), and they differ: only the Linux window lists RubyGems and Composer globals, container leftovers, and PPA source files; only the CLI and macOS window read Homebrew tap trust and scan installed system apps.
 
@@ -37,12 +37,12 @@ From source, on macOS or Linux:
 
 ```bash
 bash scripts/linux-deps.sh   # preflight: what is present, what is missing (also on macOS)
-./build.sh                   # release CLI; also the Linux window when Qt 6 is available
+./build.sh                   # release CLI, plus AppAttic.app on macOS or the Qt window on Linux
 ./run.sh report              # first scan
-./run.sh --ui                # Linux window; macOS requires a separately built UI
+./run.sh --ui                # the window
 ```
 
-`./build.sh` needs Swift 5.10.1 (`.swift-version`) and looks for it on `PATH`, then in `/opt/swift/usr/bin`, then `.deps/swift/usr/bin`; a missing toolchain is a named error. The Linux window also needs Qt 6 Widgets headers, Zig, and the Wasmtime C API; without Qt, `./build.sh` still builds the CLI. The CLI needs no Qt and no display. Toolchain setup, the AppImage and Flatpak builds, and the test gates are in [CONTRIBUTING.md](CONTRIBUTING.md).
+On Linux, `./build.sh` needs Swift 5.10.1 (`.swift-version`) and looks for it on `PATH`, then in `/opt/swift/usr/bin`, then `.deps/swift/usr/bin`; a missing toolchain is a named error. On macOS it uses the Swift that Xcode or the Command Line Tools ship. The Linux window also needs Qt 6 Widgets headers, Zig, and the Wasmtime C API; without Qt, `./build.sh` still builds the CLI. The CLI needs no Qt and no display. Toolchain setup, the AppImage and Flatpak builds, and the test gates are in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## CLI
 
@@ -235,7 +235,7 @@ The JSON models keep wire strings (`status`, `tier`, `manager`) so a cache from 
 |------|------|
 | `Sources/AppAtticScan/` | The scan library, one file per feature (`Discover`, `Usage`, `Outdated`, `Packages`, `Recommend`, `Scan`, `DiskUsage`, `Cache`, `Cleanup`, `Settings`, ...), the leftovers cluster split by concern (`Leftovers`, `Identity`, `LeftoverText`, `LeftoverGroups`, `Overlays`), and support modules (`CLIParse`, `Process`, `Paths`, `ShellScript`, ...). `Version` is the one version declaration |
 | `Sources/AppAtticCLI/` | The `appattic` command line |
-| `Sources/AppAttic/` | The macOS window (SwiftCrossUI on AppKit) |
+| `Sources/AppAttic/` | The macOS window (SwiftUI) |
 | `ui/linux-qt/` | The Linux window (C++ Qt 6 Widgets): window, findings, settings, WASM host (`corehost`), disk usage and charts, script runner, smoke checks |
 | `core/` | Zig `wasm32` ABI marker module, one plugin per package manager or leftover root, and the C Wasmtime loader/host. See [`core/README.md`](core/README.md) |
 | `tests/AppAtticScanTests/` | XCTest suite, with seeded mutation harnesses for the parsers of foreign text (argv, `COLORFGBG`, package-manager output, `settings.json`, ISO timestamps) |

@@ -136,9 +136,9 @@ AppAttic does not share TMOG's one C++ core. Two scan stacks ship:
 
 | Surface | UI | Scan |
 |---------|----|------|
-| macOS | SwiftCrossUI on AppKit (`Sources/AppAttic`) | Swift `AppAtticScan` |
+| macOS | SwiftUI (`Sources/AppAttic`) | Swift `AppAtticScan` |
 | Linux | C++ Qt 6 Widgets (`ui/linux-qt`) | Zig WASM plugins through `core/host/embed.c` |
-| Windows | None. WinUI via SwiftCrossUI is not a target in `Package.swift` | None |
+| Windows | None | None |
 
 | TMOG language | AppAttic |
 |---------------|----------|

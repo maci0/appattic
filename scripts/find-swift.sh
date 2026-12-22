@@ -48,6 +48,12 @@ appattic_require_swift() {
         echo "macOS: Xcode 15.4 or https://www.swift.org/install/" >&2
         exit 1
     fi
+    # A Mac builds with the Swift its Xcode or Command Line Tools ship, which
+    # the user does not choose; swift-tools-version in Package.swift is the
+    # floor. The macOS CI job still pins its Xcode's Swift above.
+    if [[ "$(uname -s)" == Darwin && "${GITHUB_ACTIONS:-}" != true ]]; then
+        return 0
+    fi
     local ver
     ver="$(swift --version 2>/dev/null || true)"
     ver="${ver%%$'\n'*}"

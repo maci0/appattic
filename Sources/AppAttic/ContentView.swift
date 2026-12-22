@@ -1,5 +1,5 @@
 import Foundation
-import SwiftCrossUI
+import SwiftUI
 import AppAtticScan
 #if canImport(AppKit)
 import AppKit
@@ -34,14 +34,14 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
 }
 
 private enum Col {
-    static let mark = 22
-    static let loc = 128
-    static let date = 92
-    static let size = 72
-    static let tier = 72
-    static let mgr = 88
-    static let ver = 118
-    static let kind = 72
+    static let mark: CGFloat = 22
+    static let loc: CGFloat = 128
+    static let date: CGFloat = 92
+    static let size: CGFloat = 72
+    static let tier: CGFloat = 72
+    static let mgr: CGFloat = 88
+    static let ver: CGFloat = 118
+    static let kind: CGFloat = 72
 }
 
 struct HRule: View {
@@ -78,25 +78,25 @@ private enum ConfirmMode {
 }
 
 struct ContentView: View {
-    @State var vm = ScannerViewModel()
-    @State private var selected: SidebarItem = ContentView.initialSidebarItem
-    @State private var leftoverSel: String? = nil
-    @State private var staleSel: String? = nil
-    @State private var outdatedSel: String? = nil
-    @State private var packageSel: String? = nil
-    @State private var packageFilter: PackageListFilter = .all
-    @State private var showScript = false
-    @State private var showConfirm = false
-    @State private var confirmMode = ConfirmMode.delete
-    @State private var includeSystem = false
-    @State private var confirmDelete = true
-    @State private var settingsLoadFailed = false
-    @State private var settingsLoadError = ""
+    @StateObject var vm = ScannerViewModel()
+    @ViewState private var selected: SidebarItem = ContentView.initialSidebarItem
+    @ViewState private var leftoverSel: String? = nil
+    @ViewState private var staleSel: String? = nil
+    @ViewState private var outdatedSel: String? = nil
+    @ViewState private var packageSel: String? = nil
+    @ViewState private var packageFilter: PackageListFilter = .all
+    @ViewState private var showScript = false
+    @ViewState private var showConfirm = false
+    @ViewState private var confirmMode = ConfirmMode.delete
+    @ViewState private var includeSystem = false
+    @ViewState private var confirmDelete = true
+    @ViewState private var settingsLoadFailed = false
+    @ViewState private var settingsLoadError = ""
     /// Whether a backup is there to restore. Asked for once at launch and
     /// re-asked after a restore, so the button is disabled rather than
     /// failing on click when there is nothing to put back.
-    @State private var settingsBackupIsThere = false
-    @State private var scriptCopied = false
+    @ViewState private var settingsBackupIsThere = false
+    @ViewState private var scriptCopied = false
 
     /// Read once: the page cannot change while the window is open, and a
     /// misconfigured `APPATTIC_PAGE` is reported once, not on every rebuild.
@@ -430,6 +430,7 @@ struct ContentView: View {
         }
     }
 
+    @ViewBuilder
     var overview: some View {
         if vm.isScanning && vm.scanData == nil {
             overviewWhileFirstScan
@@ -1379,7 +1380,7 @@ struct ContentView: View {
                 .foregroundColor(Color.appText)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .fixedSize(horizontal: false, vertical: true)
-                .textSelectionEnabled()
+                .textSelection(.enabled)
         }
     }
 
@@ -1545,7 +1546,7 @@ struct ContentView: View {
                     .font(.system(size: TypeScale.monoSmall))
                     .foregroundColor(Color.appText)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .textSelectionEnabled()
+                    .textSelection(.enabled)
             }
             HStack {
                 Button(scriptCopied ? "Copied" : "Copy") {

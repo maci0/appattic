@@ -1,7 +1,17 @@
 import Foundation
-import SwiftCrossUI
+import AppKit
+import SwiftUI
 
 extension Color {
+    /// Resolves per appearance at draw time, so a Light/Dark switch repaints
+    /// without a relaunch.
+    static func adaptive(light: Color, dark: Color) -> Color {
+        Color(nsColor: NSColor(name: nil) { appearance in
+            appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+                ? NSColor(dark) : NSColor(light)
+        })
+    }
+
     /// Primary label. Adaptive so text stays visible on the AppKit
     /// sidebar material (NSVisualEffectView).
     static let appText = Color.adaptive(
@@ -23,12 +33,12 @@ extension Color {
         light: Color(white: 0.90),
         dark: Color(red: 46.0 / 255.0, green: 46.0 / 255.0, blue: 46.0 / 255.0)
     )
-    /// Row and pane separators. Stronger than SwiftCrossUI Divider (10% black).
+    /// Row and pane separators. Stronger than SwiftUI Divider.
     static let appHairline = Color.adaptive(
         light: Color(white: 0.76),
         dark: Color(white: 0.30)
     )
-    static let appBlue = Color.system(.blue)
+    static let appBlue = Color(nsColor: .systemBlue)
     static let appOnAccent = Color.white
     // Remove, review, and keep are the same three values in the Qt window
     // (`toneFrom` in ui/linux-qt/main.cpp) and in the CLI (`CliTone` in

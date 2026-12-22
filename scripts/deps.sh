@@ -77,13 +77,10 @@ Michroma-Regular.ttf|ui/linux-qt/fonts/Michroma-Regular.ttf|b62301163788bc5b7f8f
 EOF
 )
 
-# One row per SwiftPM pin: identity|SPDX license id. A pin is third-party code
-# SwiftPM compiles into a shipped binary (AppAtticUI links SwiftCrossUI, which
-# links everything below it), so its grant ships with it exactly as the vendored
-# font's does, and `sbom` records it for the same reason. Without this a
-# consumer reading the inventory cannot tell whether what is in the binary is
-# MIT, Apache-2.0, or the one weak-copyleft package in the set, which is the
-# question a licence review opens the file to answer.
+# One row per SwiftPM pin: identity|SPDX license id. Empty while Package.swift
+# declares no package on any platform. A pin is third-party code SwiftPM
+# compiles into a shipped binary, so its grant ships with it exactly as the
+# vendored font's does, and `sbom` records it for the same reason.
 #
 # Read from each package's LICENSE at its pinned revision, not from its
 # homepage: a fork can relicense, and the pin is what decides what is compiled.
@@ -93,29 +90,8 @@ EOF
 # licence on record for code that is gone.
 #
 # The ids here are SPDX short identifiers, which is the vocabulary CycloneDX
-# licenses[].license.id takes. jpeg is MPL-2.0, which is weak copyleft at
-# file level: it obliges a modified copy of that package's own files to stay
-# MPL, not the whole binary, so it does not reach the rest of AppAttic. It is
-# recorded rather than omitted because it is the one row a reviewer has to read
-# twice, and because a future pin under a copyleft licence is a question worth
-# answering out loud instead of discovering in the inventory.
+# licenses[].license.id takes.
 SWIFTPM_LICENSES=$(cat <<'EOF'
-jpeg|MPL-2.0
-libpng|Libpng
-libwebp|BSD-3-Clause
-swift-cross-ui|MIT
-swift-cwinrt|BSD-3-Clause
-swift-image-formats|MIT
-swift-log|Apache-2.0
-swift-macro-toolkit|Apache-2.0
-swift-mutex|MIT
-swift-syntax|Apache-2.0
-swift-uwp|BSD-3-Clause
-swift-webview2core|BSD-3-Clause
-swift-windowsappsdk|BSD-3-Clause
-swift-windowsfoundation|BSD-3-Clause
-swift-winui|BSD-3-Clause
-zlib|Zlib
 EOF
 )
 
@@ -1085,10 +1061,10 @@ check_swiftpm_declarations() {
 }
 
 # url|version for every .package(url:, .exact()) the platform compiles out of
-# Package.swift. The manifest gates its dependency list on the platform, so the
-# swift-cross-ui package sits in an arm a Linux build never compiles: reading the
-# file as plain text would report that dependency on Linux, where SwiftPM
-# resolves nothing and writes no lockfile. Dropping the #else arm of the one
+# Package.swift. The manifest may gate a dependency on the platform, so a
+# package in the macOS arm would be one a Linux build never compiles: reading
+# the file as plain text would report it on Linux, where SwiftPM resolves
+# nothing and writes no lockfile. Dropping the #else arm of the one
 # `#if os(Linux)` block on Linux reads the manifest the way the platform does.
 manifest_declarations() {
     if [[ "$(uname -s)" != Linux ]]; then

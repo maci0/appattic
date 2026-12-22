@@ -1,27 +1,27 @@
 import Foundation
-import SwiftCrossUI
+import SwiftUI
 import AppAtticScan
 #if canImport(AppKit)
 import AppKit
 #endif
 
 struct DiskUsageView: View {
-    @State private var volumes: [DiskVolume] = listDiskVolumes()
-    @State private var root: DiskUsageNode? = nil
-    @State private var scanning = false
-    @State private var status = ""
+    @ViewState private var volumes: [DiskVolume] = listDiskVolumes()
+    @ViewState private var root: DiskUsageNode? = nil
+    @ViewState private var scanning = false
+    @ViewState private var status = ""
     /// Reported once, by the next finished scan, next to its totals. A message
     /// set before a scan is replaced by the scan's own "Scanning ..." line, and
     /// the scan's result replaces that, so a notice has to wait for the result.
-    @State private var notice = ""
-    @State private var path = FileManager.default.homeDirectoryForCurrentUser.path
-    @State private var selected: DiskUsageNode? = nil
+    @ViewState private var notice = ""
+    @ViewState private var path = FileManager.default.homeDirectoryForCurrentUser.path
+    @ViewState private var selected: DiskUsageNode? = nil
     /// Folders whose child list is past the cap and the user asked to see.
-    @State private var expandedFolders: Set<String> = []
+    @ViewState private var expandedFolders: Set<String> = []
     /// The node waiting for the trash confirmation. Moving to Trash is not
     /// undoable from here, so the button arms this instead of deleting.
-    @State private var pendingTrash: DiskUsageNode? = nil
-    @State private var activeScan: ScanTicket? = nil
+    @ViewState private var pendingTrash: DiskUsageNode? = nil
+    @ViewState private var activeScan: ScanTicket? = nil
 
     /// A walk started before the one the user asked for last. Cancelled, not
     /// merely ignored: a full-tree walk holds its whole node tree until the
@@ -204,7 +204,8 @@ struct DiskUsageView: View {
         let limit = expanded ? node.children.count : Self.maxRowsPerFolder
         let kids = Array(node.children.prefix(limit))
         ForEach(Array(kids.enumerated()), id: \.offset) { _, child in
-            diskRows(child, depth: depth + 1)
+            // AnyView: a recursive `some View` would define its type in terms of itself.
+            AnyView(diskRows(child, depth: depth + 1))
         }
         let hidden = node.children.count - kids.count
         if hidden > 0 {

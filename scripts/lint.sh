@@ -438,12 +438,10 @@ if [[ "$status_bad" -ne 0 ]]; then
 fi
 echo "status palette: ok (remove, review, and keep agree across the three shells)"
 
-# One on/off spelling, three trees. `configBoolSwitch` in the scan library
-# reports what `core/host/hostexec.c` will do with the two host-exec switches,
-# and Package.swift reads APPATTIC_NO_MAC_UI at manifest time, where it cannot
-# import the library that declares the rule. Nothing compared the lists, so a
-# value the README calls on (`yes`) can be read as off by the core host while
-# the report calls it on, and APPATTIC_NO_MAC_UI grew a third spelling.
+# One on/off spelling, two trees. `configBoolSwitch` in the scan library
+# reports what `core/host/hostexec.c` will do with the two host-exec switches.
+# Nothing compared the lists, so a value the README calls on (`yes`) could be
+# read as off by the core host while the report called it on.
 switch_on_words() {
     grep -o '"[a-z0-9]*"' <<<"$1" | tr -d '"' | LC_ALL=C sort -u | tr '\n' ' '
 }
@@ -454,14 +452,11 @@ c_on="$(sed -n '/^static int env_flag/,/^}/p' "$ROOT/core/host/hostexec.c" \
     | grep -B2 'return 1;' | grep 'eq_ignore_case')"
 swift_on="$(switch_on_words "$(sed -n '/^func configBoolSwitch/,/^}/p' \
     "$ROOT/Sources/AppAtticScan/Settings.swift" | grep 'return')")"
-manifest_on="$(switch_on_words "$(sed -n '/^private func envSwitchIsOn/,/^}/p' \
-    "$ROOT/Package.swift" | grep 'return')")"
 c_on="$(switch_on_words "$c_on")"
-if [[ -z "$swift_on" || "$swift_on" != "$c_on" || "$swift_on" != "$manifest_on" ]]; then
+if [[ -z "$swift_on" || "$swift_on" != "$c_on" ]]; then
     echo "error: the on/off switch spellings differ between the trees" >&2
     echo "       swift (configBoolSwitch): $swift_on" >&2
     echo "       c      (env_flag):        $c_on" >&2
-    echo "       manifest (Package.swift): $manifest_on" >&2
     exit 1
 fi
 echo "switch spellings: ok"
@@ -579,18 +574,18 @@ if ! grep -q 'QString::fromUtf8(qgetenv(root.env)).trimmed()' \
 fi
 echo "xdg trim set: ok (the same blanks in the scan library, the C host, and Qt)"
 
-# The same rule names what "surrounding blanks" means, and the three trees had
-# three different answers: env_flag skips a space and a tab, the scan library
+# The same rule names what "surrounding blanks" means, and the trees had
+# different answers: env_flag skips a space and a tab, and the scan library
 # trimmed .whitespaces (which is also a newline, a carriage return, a form
-# feed, a vertical tab, and every Unicode space), and the manifest trimmed
-# .whitespacesAndNewlines. A value like a newline-wrapped "1" was therefore read
-# as on by the report and as off by the core host that runs the query, so the
+# feed, a vertical tab, and every Unicode space). A value like a
+# newline-wrapped "1" was therefore read as on by the report and as off by the
+# core host that runs the query, so the
 # check above passed on the spellings while the two disagreed on the value. The
-# set is now U+0009 and U+0020 in all three; the C host is the authority because
+# set is now U+0009 and U+0020 in both; the C host is the authority because
 # it is what decides between canned fixtures and a live execvp.
 #
 # The C host spells the two blanks as the C escapes ' ' and '\t' on one line;
-# the manifest and the library spell them as a `charactersIn:` literal holding
+# the library spells them as a string literal holding
 # the same two characters. Each side is decoded to its raw bytes and shown as
 # hex, so the comparison is on the characters and not on how they are written.
 # `|| true` so a moved or renamed line reaches the error below naming both
@@ -601,14 +596,8 @@ c_trim_line="$(sed -n '/^static int env_flag/,/^}/p' "$ROOT/core/host/hostexec.c
 c_trim="$(grep -oE "== '[^']*'" <<<"$c_trim_line" | cut -d "'" -f2 \
     | while IFS= read -r lit; do printf '%b' "$lit"; done \
     | od -An -tx1 | tr -d ' \n' | fold -w2 | LC_ALL=C sort -u | tr '\n' ' ')"
-# The library keeps the set in configBoolSwitchTrimSet; the manifest inlines the
-# same two characters, so that literal is read when the binding is not there.
 swift_trim_src="$(sed -n '/^let configBoolSwitchTrimSet/,+0p' \
     "$ROOT/Sources/AppAtticScan/Settings.swift")"
-# `|| true` so a moved or renamed line reaches the error below naming both
-# empty sets, rather than aborting the whole lint on a bare grep miss.
-[[ -n "$swift_trim_src" ]] || swift_trim_src="$(sed -n '/^private func envSwitchIsOn/,/^}/p' \
-    "$ROOT/Package.swift" | grep 'charactersIn' || true)"
 # A \t in the Swift literal is the two characters backslash-t; printf %b turns
 # the escapes back into the byte they name before they are compared.
 swift_trim="$(printf '%s' "$swift_trim_src" | cut -d '"' -f2 \
@@ -625,7 +614,7 @@ fi
 if [[ "$c_trim" != "09 20 " ]]; then
     echo "error: env_flag no longer trims exactly a tab and a space" >&2
     echo "       got: $c_trim" >&2
-    echo "       the switch rule, Package.swift, and the report must move with it" >&2
+    echo "       the switch rule and the report must move with it" >&2
     exit 1
 fi
 echo "switch trim set: ok"

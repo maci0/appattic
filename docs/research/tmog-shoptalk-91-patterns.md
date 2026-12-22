@@ -18,4 +18,4 @@ Paraphrase of the product points Dave walked through. Captions were the source. 
 
 AppAttic keeps the summary-then-pages shape, tree actions on packages, a size-sorted installed list, and visible empty values. It does not copy VFD meters, bloom, or the high-saturation cockpit.
 
-The stack is not the one he described. macOS uses SwiftCrossUI on AppKit and scans in Swift (`AppAtticScan`). Linux uses C++ Qt 6 and scans through Zig WASM plugins. There is no Windows build. See the adoption table in [`docs/tmog-design-language.md`](../tmog-design-language.md).
+The stack is not the one he described. macOS uses SwiftUI and scans in Swift (`AppAtticScan`). Linux uses C++ Qt 6 and scans through Zig WASM plugins. There is no Windows build. See the adoption table in [`docs/tmog-design-language.md`](../tmog-design-language.md).

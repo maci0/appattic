@@ -1,5 +1,4 @@
-import SwiftCrossUI
-import DefaultBackend
+import SwiftUI
 
 @main
 struct AppAtticApp: App {

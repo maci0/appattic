@@ -1,35 +1,34 @@
 import Foundation
-import SwiftCrossUI
+import Combine
 import AppAtticScan
 
-@ObservableObject
-final class ScannerViewModel {
-    var scanData: ScanData?
-    var isScanning = false
-    var errorMessage: String?
+final class ScannerViewModel: ObservableObject {
+    @Published var scanData: ScanData?
+    @Published var isScanning = false
+    @Published var errorMessage: String?
     /// Settings load/save failures stay visible across scans until dismissed or saved.
-    var holdsSettingsError = false
-    var selectedLeftovers: Set<String> = []
-    var selectedApps: Set<String> = []
-    var selectedOutdated: Set<String> = []
-    var selectedPackages: Set<String> = []
-    var selectedMarkManual: Set<String> = []
-    var searchText = ""
-    var statusText = ""
+    @Published var holdsSettingsError = false
+    @Published var selectedLeftovers: Set<String> = []
+    @Published var selectedApps: Set<String> = []
+    @Published var selectedOutdated: Set<String> = []
+    @Published var selectedPackages: Set<String> = []
+    @Published var selectedMarkManual: Set<String> = []
+    @Published var searchText = ""
+    @Published var statusText = ""
     /// What a finished script run did, carried into the status line of the
     /// rescan that follows it. The rescan writes `statusText` itself, so a
     /// message set before it would be replaced before it was ever read.
-    var pendingNote = ""
-    var ignoredLeftovers: Set<String> = []
-    var progressMessage = "Starting scan…"
+    @Published var pendingNote = ""
+    @Published var ignoredLeftovers: Set<String> = []
+    @Published var progressMessage = "Starting scan…"
 
-    var includeSystem = false
+    @Published var includeSystem = false
 
-    @ObservationIgnored private var rowCacheKey = ""
-    @ObservationIgnored private var cachedLeftovers: [LeftoverItem] = []
-    @ObservationIgnored private var cachedStale: [SoftwareItem] = []
-    @ObservationIgnored private var cachedOutdated: [OutdatedEntry] = []
-    @ObservationIgnored private var cachedPackages: [PackageEntry] = []
+    private var rowCacheKey = ""
+    private var cachedLeftovers: [LeftoverItem] = []
+    private var cachedStale: [SoftwareItem] = []
+    private var cachedOutdated: [OutdatedEntry] = []
+    private var cachedPackages: [PackageEntry] = []
 
     var leftoverRows: [LeftoverItem] {
         refreshRowCacheIfNeeded()

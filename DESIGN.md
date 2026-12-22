@@ -92,7 +92,7 @@ Two scan stacks ship. They are not one shared core.
 
 | Surface | UI | Scan |
 |---------|----|------|
-| macOS | SwiftCrossUI `DefaultBackend` (AppKit), `Sources/AppAttic` | Swift `AppAtticScan` |
+| macOS | SwiftUI, `Sources/AppAttic` | Swift `AppAtticScan` |
 | Linux | C++ Qt 6 Widgets, `ui/linux-qt` | Zig WASM plugins. Native code keeps windows, lists, the inspector, buttons, and system alerts |
 | Windows | Not shipped. `Package.swift` has no WinUI target | None |
 
@@ -187,7 +187,6 @@ When `confirmDelete` is on, Delete and Update use a system alert, and the script
 
 ## Don't
 
-- Don't import AppKit-only types in SwiftCrossUI sources (`NSImage`, SF Symbols, materials).
 - Don't use Gtk, Electron, or a web view for the Linux UI. Linux is `ui/linux-qt`.
 - Don't `rm` Flatpak or Snap wrapper binaries (`/usr/bin/flatpak`, `/usr/bin/snap`). Uninstall through `flatpak uninstall` or `snap remove`.
 - Don't put KEEP or system items in generated cleanup scripts.
