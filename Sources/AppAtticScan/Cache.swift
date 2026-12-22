@@ -318,7 +318,7 @@ public func scanFingerprint(
     clock: MonotonicFn = monotonicSeconds
 ) -> String {
     resetWhichSearchDirectories()
-    var lines: [String] = ["ver:\(appAtticVersion)", "eval:20", "packages:1"]
+    var lines: [String] = ["ver:\(appAtticVersion)", "eval:20", "packages:2"]
     lines.append(contentsOf: fileStamps?() ?? fingerprintFileStamps(which: which, clock: clock))
     if let brew = which("brew") {
         let (_, formulas, _) = run([brew, "list", "--formula", "--versions"], 30)
@@ -328,6 +328,7 @@ public func scanFingerprint(
     }
     if which("wine") != nil { lines.append("path:wine") }
     if which("docker") != nil { lines.append("path:docker") }
+    lines.append(contentsOf: containerEngineStamps(which: which, run: run))
     if let mas = which("mas") {
         let (_, out, _) = run([mas, "list"], 30)
         lines.append("mas:\(stampEscape(out.trimmingCharacters(in: .whitespacesAndNewlines)))")

@@ -301,6 +301,7 @@ struct ContentView: View {
                     Text("All").tag(PackageListFilter.all)
                     Text("Leaves").tag(PackageListFilter.leaves)
                     Text("Globals").tag(PackageListFilter.globals)
+                    Text("Images").tag(PackageListFilter.images)
                 }
                 .pickerStyle(.segmented)
                 .help("Which packages to list")
@@ -829,7 +830,7 @@ struct ContentView: View {
                     }
                     .width(min: 64, ideal: 96, max: 160)
                     TableColumn("Kind") { item in
-                        Text(item.kind == "global" ? "Global" : "Orphan")
+                        Text(packageKindLabel(item.kind))
                             .foregroundStyle(item.kind == "global" ? Color.appYellow : Color.appRed)
                     }
                     .width(min: 56, ideal: 72, max: 110)
@@ -866,8 +867,10 @@ struct ContentView: View {
             return "No distro orphans. apt/pacman/dnf/zypper reported nothing, or those tools are not installed."
         case .globals:
             return "No user-global npm, pnpm, bun, pipx, or uv tools."
+        case .images:
+            return "No unused container images. Docker, Podman, nerdctl, and container either list none or are not running."
         case .all:
-            return "No distro orphans or language globals. Missing package managers simply have nothing to list."
+            return "No distro orphans, language globals, or unused container images. Missing package managers simply have nothing to list."
         }
     }
 
@@ -1070,7 +1073,7 @@ struct ContentView: View {
                 infoRow("Manager", item.manager.replacingOccurrences(of: "-", with: " "))
                 infoRow(
                     "Kind",
-                    item.kind == "global" ? "Global" : "Orphan",
+                    packageKindLabel(item.kind),
                     color: item.kind == "global" ? Color.appYellow : Color.appRed
                 )
                 if let version = inspectorVersionText(packages: true, version: item.version) {

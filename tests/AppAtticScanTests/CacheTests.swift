@@ -222,7 +222,29 @@ final class CacheTests: XCTestCase {
         let fp = scanFingerprint(which: { _ in nil }, run: { _, _ in (1, "", "") })
         XCTAssertTrue(fp.contains("ver:\(appAtticVersion)"), fp)
         XCTAssertTrue(fp.contains("eval:20"), fp)
-        XCTAssertTrue(fp.contains("packages:1"), fp)
+        XCTAssertTrue(fp.contains("packages:2"), fp)
+    }
+
+    /// A pulled or removed image, or a container that let go of its image,
+    /// changes the Packages page, so it has to move the fingerprint. A stopped
+    /// engine stamps as stopped rather than failing.
+    func testFingerprintStampsContainerEngines() {
+        var images = "sha256:aaa\n"
+        func stamp() -> String {
+            scanFingerprint(
+                which: { ["docker", "podman"].contains($0) ? "/usr/bin/\($0)" : nil },
+                run: { cmd, _ in
+                    if cmd[0] == "/usr/bin/podman" { return (125, "", "cannot connect") }
+                    return (0, cmd.contains("image") ? images : "", "")
+                },
+                fileStamps: { [] }
+            )
+        }
+        let first = stamp()
+        XCTAssertTrue(first.contains("ctr:docker:sha256:aaa"), first)
+        XCTAssertTrue(first.contains("ctr:podman:stopped"), first)
+        images = "sha256:aaa\nsha256:bbb\n"
+        XCTAssertNotEqual(stamp(), first)
     }
 
     func testFingerprintInventoryIncludesHomeLeavesAndSystemAgents() {

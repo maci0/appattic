@@ -267,7 +267,7 @@ commands:
   leftovers     only orphaned data and PATH overlays from uninstalled apps
   stale         unused installed software (review and remove)
   outdated      installed packages with a newer version available
-  packages      distro orphans and language globals
+  packages      distro orphans, language globals, and unused container images
   disk [PATH]   folder sizes (like Disk Usage Analyzer). Optional PATH, default
                 home. PATH is a path: it carries a separator, it is . or .., or
                 it is a name that starts with a dash and came behind `--`

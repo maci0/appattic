@@ -8,6 +8,7 @@ public enum PackageListFilter: String, CaseIterable, Sendable {
     case all
     case leaves
     case globals
+    case images
 }
 
 /// Manager label for what/why text. No manager in the tree carries `-`, so
@@ -16,10 +17,22 @@ private func packageLabel(_ manager: String) -> String {
     manager.contains("-") ? manager.replacingOccurrences(of: "-", with: " ") : manager
 }
 
+/// The Kind column: Orphan, Global, or Image.
+public func packageKindLabel(_ kind: String) -> String {
+    switch kind {
+    case "global": return "Global"
+    case "image": return "Image"
+    default: return "Orphan"
+    }
+}
+
 public func packageWhatText(manager: String, kind: String) -> String {
     let label = packageLabel(manager)
     if kind == "global" {
         return "User-global \(label) tool"
+    }
+    if kind == "image" {
+        return "Container image no container uses (\(label))"
     }
     if manager == "dpkg" {
         return "Removed package still has config files (dpkg)"
@@ -31,6 +44,9 @@ public func packageWhyText(manager: String, kind: String) -> String {
     let label = packageLabel(manager)
     if kind == "global" {
         return "Language tool installed with \(label) for this user, not a project lockfile."
+    }
+    if kind == "image" {
+        return "No container, running or stopped, was created from this image. Pulling or building it again restores it."
     }
     if manager == "dpkg" {
         return "dpkg status rc: the package is gone, config remnants remain. Purge drops them."
@@ -102,6 +118,8 @@ public func filterPackages(
             if item.kind != "orphan" { return false }
         case .globals:
             if item.kind != "global" { return false }
+        case .images:
+            if item.kind != "image" { return false }
         }
         return searchMatches(q, item.name, item.manager, item.kind,
                              item.version, item.summary, item.reason)
@@ -146,6 +164,11 @@ public func packageRemoveCommand(
     /// parsers above already pin.
     func listed(_ cmd: String, row: String) -> String {
         "\(cmd) | grep -qF -- \(shellQuote(row))"
+    }
+    if entry.kind == "image", let engine = ContainerEngine(rawValue: entry.manager) {
+        let exe = engine.rawValue
+        let remove = engine == .container ? "image delete" : "image rm"
+        return guardedRemoveCommand(present: "\(exe) image inspect \(q)", remove: "\(exe) \(remove) \(q)")
     }
     switch entry.manager {
     case "pacman", "aur":
@@ -250,7 +273,7 @@ public func packageActionScript(remove: [PackageEntry], markManual: [PackageEntr
     var body: [String] = []
     if !remove.isEmpty {
         body.append("")
-        body.append("# Remove unused distro packages and language globals")
+        body.append("# Remove unused distro packages, language globals, and container images")
         for item in remove {
             body.append(withRootCmd(packageRemoveCommand(item)))
         }
@@ -728,7 +751,7 @@ public func collectPackages(
     let family = linuxDistroFamily(osRelease: osRelease ?? linuxOsReleaseText())
     let distro = resolveDistroPackageManager(family: family, which: which)
     // One closure per independent query; subprocess waits overlap via pmap.
-    // Order is preserved (distro, npm, pnpm, bun, pipx, uv, pip, deno).
+    // Order is preserved (distro, npm, pnpm, bun, pipx, uv, pip, deno, container images).
     // One summary progress line: per-query lines would interleave threads.
     progress?("  · listing distro orphans and language globals…")
     var queries: [() -> [PackageEntry]] = []
@@ -832,6 +855,7 @@ public func collectPackages(
     }
     var out = pmap(queries, workers: 4) { $0() }.flatMap { $0 }
     out.append(contentsOf: listDenoGlobals())
+    out.append(contentsOf: collectContainerImages(progress: progress, which: which, run: run))
     return out
 }
 

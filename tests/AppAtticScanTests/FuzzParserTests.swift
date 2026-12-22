@@ -110,6 +110,24 @@ final class FuzzManagerOutputTests: XCTestCase {
             onePerLine: false, namesFromInput: false, names: { parsePnpmGlobalList($0).map(\.name) }
         ),
         Target(
+            label: "docker-images",
+            seed: #"{"ID":"sha256:0123456789abcdef","Repository":"alpine","Tag":"latest","Size":"7.8MB"}"# + "\n"
+                + #"{"ID":"fedcba987654","Repository":"<none>","Tag":"<none>","Size":"1.2GB"}"# + "\n",
+            onePerLine: false, namesFromInput: false,
+            names: { parseDockerStyleUnusedImages(images: $0, containers: "", engine: .docker).map(\.name) }
+        ),
+        Target(
+            label: "podman-images",
+            seed: #"[{"Id":"0123456789abcdef","Names":["docker.io/library/alpine:latest"],"Size":7800000,"Containers":0}]"#,
+            onePerLine: false, namesFromInput: false, names: { parsePodmanUnusedImages($0).map(\.name) }
+        ),
+        Target(
+            label: "apple-container-images",
+            seed: #"[{"id":"abc","configuration":{"name":"docker.io/library/alpine:latest"},"variants":[{"size":4206972}]}]"#,
+            onePerLine: false, namesFromInput: false,
+            names: { parseAppleContainerUnusedImages(images: $0, containers: "[]").map(\.name) }
+        ),
+        Target(
             label: "pipx-json",
             seed: #"{"venvs":{"ruff":{"metadata":{"main_package":{"package":"ruff","package_version":"0.5.0"}}}}}"#,
             onePerLine: false, namesFromInput: false, names: { parsePipxList($0).map(\.name) }

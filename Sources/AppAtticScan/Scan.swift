@@ -378,7 +378,7 @@ public func performScan(
     applyOutdated(result.software, pkgs: result.outdated)
     attachSummariesFromSoftware(result.software, pkgs: result.outdated)
     result.verdicts = evaluateAll(result.software, now: now)
-    phased.advance("Listing unused distro packages and language globals…")
+    phased.advance("Listing unused packages, language globals, and container images…")
     result.packages = packages ?? collectPackages(progress: progress, which: which, run: run)
     // A check that ran and failed is an unknown, not an empty list. It reaches
     // the scan cache through `incomplete`, so the next run retries instead of
