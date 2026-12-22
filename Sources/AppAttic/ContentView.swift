@@ -30,7 +30,6 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
     case outdated = "Outdated"
     case packages = "Packages"
     case diskUsage = "Disk Usage"
-    case settings = "Settings"
     var id: Self { self }
 
     var symbol: String {
@@ -41,7 +40,6 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
         case .outdated: return "arrow.up.circle"
         case .packages: return "shippingbox"
         case .diskUsage: return "internaldrive"
-        case .settings: return "gearshape"
         }
     }
 
@@ -100,7 +98,7 @@ struct EmptyStateView: View {
 }
 
 struct ContentView: View {
-    @StateObject var vm = ScannerViewModel()
+    @ObservedObject var vm: ScannerViewModel
     @ViewState private var selected: SidebarItem = ContentView.initialSidebarItem
     @ViewState private var leftoverSel: String? = nil
     @ViewState private var staleSel: String? = nil
@@ -110,31 +108,27 @@ struct ContentView: View {
     @ViewState private var showScript = false
     @ViewState private var showConfirm = false
     @ViewState private var confirmMode = ConfirmMode.delete
-    @ViewState private var includeSystem = false
-    @ViewState private var confirmDelete = true
-    @ViewState private var settingsLoadFailed = false
-    @ViewState private var settingsLoadError = ""
-    /// Whether a backup is there to restore. Asked for once at launch and
-    /// re-asked after a restore, so the button is disabled rather than
-    /// failing on click when there is nothing to put back.
-    @ViewState private var settingsBackupIsThere = false
     @ViewState private var scriptCopied = false
 
     /// Read once: the page cannot change while the window is open, and a
     /// misconfigured `APPATTIC_PAGE` is reported once, not on every rebuild.
-    private static let initialSidebarItem: SidebarItem = {
+    private static let startPage: StartPage = {
         let resolved = resolveStartPage()
         if let warning = resolved.warning {
             FileHandle.standardError.write(Data((warning + "\n").utf8))
         }
-        switch resolved.page {
-        case .overview: return .overview
+        return resolved.page
+    }()
+
+    /// `settings` is a window of its own on macOS, opened over the overview.
+    private static let initialSidebarItem: SidebarItem = {
+        switch startPage {
+        case .overview, .settings: return .overview
         case .leftovers: return .leftovers
         case .stale: return .stale
         case .outdated: return .outdated
         case .packages: return .packages
         case .disk: return .diskUsage
-        case .settings: return .settings
         }
     }()
 
@@ -147,23 +141,8 @@ struct ContentView: View {
             detail
         }
         .onAppear {
-            settingsBackupIsThere = FileManager.default.fileExists(
-                atPath: settingsBackupURL().path)
-            do {
-                let settings = try loadSettings()
-                includeSystem = settings.includeSystem
-                confirmDelete = settings.confirmDelete
-                vm.ignoredLeftovers = Set(settings.ignoredLeftoverPaths)
-                vm.start(includeSystem: includeSystem)
-            } catch {
-                settingsLoadFailed = true
-                // The wording the user reads, kept for `persistSettings` to
-                // re-show: the raw description names the account's home path
-                // and says nothing about what AppAttic will not overwrite.
-                settingsLoadError = settingsErrorUserMessage(error)
-                vm.errorMessage = settingsErrorUserMessage(error)
-                vm.holdsSettingsError = true
-            }
+            vm.loadSettingsAndStart()
+            if Self.startPage == .settings { openSettingsWindow() }
         }
         .alert(confirmTitle, isPresented: $showConfirm) {
             Button("Cancel", role: .cancel) { showConfirm = false }
@@ -206,7 +185,7 @@ struct ContentView: View {
     private func runAction(_ mode: ConfirmMode) {
         let after: (Bool) -> Void = { ok in
             showScript = false
-            if ok { vm.scan(includeSystem: includeSystem) }
+            if ok { vm.scan(includeSystem: vm.includeSystemSetting) }
         }
         switch mode {
         case .update: vm.executeUpdate(then: after)
@@ -219,7 +198,7 @@ struct ContentView: View {
     /// first and the alert calls `runAction` itself.
     private func requestAction(_ mode: ConfirmMode) {
         confirmMode = mode
-        if confirmDelete {
+        if vm.confirmDelete {
             showConfirm = true
         } else {
             runAction(mode)
@@ -264,7 +243,6 @@ struct ContentView: View {
             }
             Section("Tools") {
                 sidebarRow(.diskUsage)
-                sidebarRow(.settings)
             }
         }
         .listStyle(.sidebar)
@@ -340,7 +318,7 @@ struct ContentView: View {
                 .help(allVisibleSelected ? "Remove every listed row from the selection" : "Include every listed row")
             }
             Button {
-                rescan()
+                vm.rescan()
             } label: {
                 Label("Rescan", systemImage: "arrow.clockwise")
             }
@@ -414,17 +392,17 @@ struct ContentView: View {
                 // `settings.json.bad`, so this button cannot be the step that
                 // loses the state. A machine with no backup is told so rather
                 // than offered a restore that cannot happen.
-                Button("Restore from Backup") { restoreSettingsFromBackup() }
+                Button("Restore from Backup") { vm.restoreSettingsFromBackup() }
                     .padding(.top, 4)
-                    .disabled(!settingsBackupIsThere)
-                if !settingsBackupIsThere {
+                    .disabled(!vm.settingsBackupIsThere)
+                if !vm.settingsBackupIsThere {
                     Text("There is no settings backup to restore.")
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: 380)
                 }
             } else {
-                Button("Rescan") { rescan() }
+                Button("Rescan") { vm.rescan() }
                     .padding(.top, 4)
             }
         }
@@ -447,8 +425,6 @@ struct ContentView: View {
             packagePage
         case .diskUsage:
             DiskUsageView()
-        case .settings:
-            settings
         }
     }
 
@@ -1013,7 +989,7 @@ struct ContentView: View {
                     Button("Ignore Leftover") {
                         vm.ignoreLeftover(item)
                         leftoverSel = nil
-                        persistSettings()
+                        vm.persistSettings()
                         // The row is gone and the setting is written, so say so:
                         // nothing on this page says it was hidden, not deleted.
                         if vm.errorMessage == nil {
@@ -1187,73 +1163,6 @@ struct ContentView: View {
         }
     }
 
-    // MARK: - Settings
-
-    var settings: some View {
-        Form {
-            Section("Scan") {
-                Toggle(isOn: includeSystemBinding) {
-                    Text("Include system apps")
-                    Text("Off by default. System apps are easy to misread as unused.")
-                }
-                .disabled(vm.isScanning)
-            }
-            Section("Deletion") {
-                Toggle(isOn: confirmDeleteBinding) {
-                    Text("Confirm before running")
-                    Text("Shows an alert before rm, brew uninstall, package remove, or named package updates. Off runs the script immediately.")
-                }
-            }
-            Section {
-                if vm.ignoredLeftovers.isEmpty {
-                    Text("None. Ignore a leftover from its inspector to hide it on later scans.")
-                        .foregroundStyle(.secondary)
-                } else {
-                    // Collated, not byte order: the Qt window sorts this
-                    // same list with a QCollator, and a path with a
-                    // non-ASCII name ("Über", "日本語") lands after every
-                    // ASCII one in byte order, which reads as unordered to
-                    // a German or Japanese user.
-                    ForEach(vm.ignoredLeftovers
-                        .sorted {
-                            collatedBefore(ignoredPathLabel($0), ignoredPathLabel($1),
-                                           tieBreak: $0, $1)
-                        }, id: \.self) { path in
-                        LabeledContent {
-                            Button("Show Again") {
-                                vm.restoreIgnoredLeftover(path)
-                                persistSettings()
-                                vm.statusText = "Shown in the list again: "
-                                    + ignoredPathLabel(path) + "."
-                            }
-                        } label: {
-                            Text(ignoredPathLabel(path))
-                                .font(.body.monospaced())
-                                .help(path)
-                        }
-                    }
-                    Button("Clear Ignored Leftovers", role: .destructive) {
-                        vm.clearIgnoredLeftovers()
-                        persistSettings()
-                    }
-                }
-            } header: {
-                Text("Ignored leftovers")
-            } footer: {
-                if !vm.ignoredLeftovers.isEmpty {
-                    Text(ignoredCountLabel)
-                        .foregroundStyle(.secondary)
-                }
-            }
-            Section {
-                LabeledContent("Version", value: appAtticVersion)
-            }
-        }
-        .formStyle(.grouped)
-        .frame(maxWidth: 640)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-
     // MARK: - Action bar and script sheet
 
     var actionBar: some View {
@@ -1340,12 +1249,7 @@ struct ContentView: View {
         }
         let base = "No leftover data from uninstalled apps, and no PATH or desktop overlays hiding package-manager files."
         if vm.ignoredLeftovers.isEmpty { return base }
-        return "\(base) \(ignoredCountLabel)"
-    }
-
-    private var ignoredCountLabel: String {
-        let n = vm.ignoredLeftovers.count
-        return n == 1 ? "1 leftover path hidden from the list." : "\(n) leftover paths hidden from the list."
+        return "\(base) \(vm.ignoredCountLabel)"
     }
 
     private var visibleOrphanCount: Int {
@@ -1389,112 +1293,6 @@ struct ContentView: View {
             }
         }
         return measuredBytesLabel(bytes: bytes, sized: sized, unsized: unsized)
-    }
-
-    // MARK: - Settings persistence
-
-    /// Reload a settings file that failed at launch, then scan. The error says
-    /// Rescan is the way back, and saving stays refused while the load failed.
-    func rescan() {
-        if settingsLoadFailed {
-            do {
-                let settings = try loadSettings()
-                includeSystem = settings.includeSystem
-                confirmDelete = settings.confirmDelete
-                vm.ignoredLeftovers = Set(settings.ignoredLeftoverPaths)
-                settingsLoadFailed = false
-                settingsLoadError = ""
-                vm.holdsSettingsError = false
-                vm.errorMessage = nil
-            } catch {
-                settingsLoadFailed = true
-                settingsLoadError = settingsErrorUserMessage(error)
-                vm.errorMessage = settingsLoadError
-                vm.holdsSettingsError = true
-                return
-            }
-        }
-        vm.scan(includeSystem: includeSystem)
-    }
-
-    private var includeSystemBinding: Binding<Bool> {
-        Binding(
-            get: { includeSystem },
-            set: { value in
-                includeSystem = value
-                persistSettings()
-                vm.scan(includeSystem: value)
-            }
-        )
-    }
-
-    private var confirmDeleteBinding: Binding<Bool> {
-        Binding(
-            get: { confirmDelete },
-            set: { value in
-                confirmDelete = value
-                persistSettings()
-            }
-        )
-    }
-
-    func persistSettings() {
-        if settingsLoadFailed {
-            vm.errorMessage = settingsLoadError
-            return
-        }
-        do {
-            try saveSettings(
-                AppAtticSettings(
-                    includeSystem: includeSystem,
-                    confirmDelete: confirmDelete,
-                    ignoredLeftoverPaths: vm.ignoredLeftovers.sorted()
-                )
-            )
-            if vm.holdsSettingsError {
-                vm.holdsSettingsError = false
-                vm.errorMessage = nil
-            }
-        } catch {
-            vm.errorMessage = settingsErrorUserMessage(error)
-            vm.holdsSettingsError = true
-        }
-    }
-
-    /// Put the settings backup back in place of a file that no longer loads,
-    /// then carry on as a normal start. The restore is the library's, so it
-    /// is the same checked, keep-what-was-there copy the runbook documents:
-    /// a backup that does not load changes nothing and is named, and the file
-    /// it replaced stays on disk as `settings.json.bad`.
-    func restoreSettingsFromBackup() {
-        do {
-            let restored = try restoreSettingsBackup()
-            includeSystem = restored.includeSystem
-            confirmDelete = restored.confirmDelete
-            vm.ignoredLeftovers = Set(restored.ignoredLeftoverPaths)
-            settingsLoadFailed = false
-            settingsLoadError = ""
-            vm.holdsSettingsError = false
-            vm.errorMessage = nil
-            settingsBackupIsThere = FileManager.default.fileExists(
-                atPath: settingsBackupURL().path)
-            vm.start(includeSystem: includeSystem)
-        } catch {
-            settingsBackupIsThere = FileManager.default.fileExists(
-                atPath: settingsBackupURL().path)
-            vm.errorMessage = settingsErrorUserMessage(error)
-            vm.holdsSettingsError = true
-        }
-    }
-
-    func ignoredPathLabel(_ path: String) -> String {
-        let url = URL(fileURLWithPath: path)
-        let name = url.lastPathComponent
-        let parent = url.deletingLastPathComponent().lastPathComponent
-        if parent.isEmpty || parent == "/" {
-            return name.isEmpty ? path : name
-        }
-        return parent + "/" + name
     }
 
     func copyScriptToClipboard(_ text: String) {

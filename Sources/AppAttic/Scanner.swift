@@ -22,7 +22,20 @@ final class ScannerViewModel: ObservableObject {
     @Published var ignoredLeftovers: Set<String> = []
     @Published var progressMessage = "Starting scan…"
 
+    /// What the last scan ran with; `includeSystemSetting` is what the next
+    /// one asks for.
     @Published var includeSystem = false
+
+    // Settings, shared by the main window and the Settings window.
+    @Published var includeSystemSetting = false
+    @Published var confirmDelete = true
+    /// Saving stays refused while the file on disk failed to load, so a
+    /// broken file is never overwritten with defaults.
+    @Published var settingsLoadFailed = false
+    @Published var settingsLoadError = ""
+    /// Asked once at launch and after a restore, so the restore button is
+    /// disabled rather than failing on click when there is nothing to put back.
+    @Published var settingsBackupIsThere = false
 
     private var rowCacheKey = ""
     private var cachedLeftovers: [LeftoverItem] = []

@@ -124,13 +124,13 @@ The Linux sidebar is a source list (window fill, theme icons, style-drawn rows) 
 
 ## Layout
 
-macOS is a `NavigationSplitView`: a `.sidebar` `List` with SF Symbol rows and count badges in Review and Tools sections, plus detail. The window title is the page name and the subtitle is the count and scan status. The toolbar holds scan progress, the Packages filter, Select All, Rescan (⌘R), and `.searchable` search. List pages are a `Table` (checkbox, name, secondary columns, size) beside a fixed-width grouped-`Form` inspector (`inspectorWidth` in `ContentView.swift`). No `HSplitView` there: it sizes the table past its visible pane and clips the last column. The action bar (count, size, Delete…) sits on `.bar` material when something is checked. Settings is a grouped `Form`.
+macOS is a `NavigationSplitView`: a `.sidebar` `List` with SF Symbol rows and count badges in Review and Tools sections, plus detail. The window title is the page name and the subtitle is the count and scan status. The toolbar holds scan progress, the Packages filter, Select All, Rescan (⌘R), and `.searchable` search. List pages are a `Table` (checkbox, name, secondary columns, size) beside a fixed-width grouped-`Form` inspector (`inspectorWidth` in `ContentView.swift`). No `HSplitView` there: it sizes the table past its visible pane and clips the last column. The action bar (count, size, Delete…) sits on `.bar` material when something is checked. Settings is a grouped `Form` in its own window.
 
 Linux puts the page name in the Michroma title. Detail is a compact toolbar (search, Select All, Rescan), then content, then a status bar when something is checked. Content insets are 16.
 
 Overview is one row of instruments (uppercase label, value, semantic color on leftovers), then three dense lists. The Linux Installed instrument stays "Not scanned" (`linuxInstalledInstrumentText` in `ui/linux-qt/finding.cpp`). Empty structure stays visible while a scan runs. While a scan is running and that page has no rows yet, totals read as in progress and lists show the current plugin plus N/M.
 
-Sidebar items: Overview, Leftovers, Stale Apps, Outdated, Packages, Disk Usage, Settings. Disk Usage is a device list plus a scan view (tree, rings or treemap, allocated vs apparent, this-file-system-only). Charts are native Qt painting on Linux (`DiskChart` in `ui/linux-qt/diskchart.cpp`). Fills scale value and saturation from the window palette, the highlight color marks the selection, and each cell label uses the better of black or white. macOS shows the tree and the devices. Delete from Disk Usage is Move to Trash after its own confirm, on both shells (`DiskUsageView.swift`, `DiskPage::trashSelected`). That confirm is separate from `confirmDelete`.
+Sidebar items: Overview, Leftovers, Stale Apps, Outdated, Packages, Disk Usage, and Settings on Linux. macOS opens Settings as a `Settings` scene (⌘,, `SettingsView.swift`), and `APPATTIC_PAGE=settings` opens it over the overview. Disk Usage is a device list plus a scan view (tree, rings or treemap, allocated vs apparent, this-file-system-only). Charts are native Qt painting on Linux (`DiskChart` in `ui/linux-qt/diskchart.cpp`). Fills scale value and saturation from the window palette, the highlight color marks the selection, and each cell label uses the better of black or white. macOS shows the tree and the devices. Delete from Disk Usage is Move to Trash after its own confirm, on both shells (`DiskUsageView.swift`, `DiskPage::trashSelected`). That confirm is separate from `confirmDelete`.
 
 Lists are compact rows with a header and secondary columns, sorted by size. Empty, scanning, and error states use short copy. The cleanup script preview is a sheet.
 
@@ -183,7 +183,7 @@ When `confirmDelete` is on, Delete and Update use a system alert, and the script
 - Keep missing numbers on screen (`unknown`, `Not scanned`).
 - Spend color on leftover and remove (red), review, shadow, and outdated (amber), and keep (green).
 - Keep scan and `rm` off the main thread.
-- Pin sidebar items to the top of the pane (`Spacer` under the rows on macOS, Settings pinned under the source list on Linux).
+- Pin sidebar items to the top of the pane (Settings pinned under the source list on Linux).
 
 ## Don't
 

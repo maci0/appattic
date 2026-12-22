@@ -160,7 +160,7 @@ On/off switches read `1`, `true`, `yes`, and `on` as on and anything else as off
 | `APPATTIC_CORE_OUT` | Linux window | Absolute directory holding `appattic_core.wasm` and the plugins; the AppImage sets it. Empty or relative is ignored, and the directory next to the binary is searched |
 | `APPATTIC_HOST_EXEC_LIVE` | Linux window, core host | On: the core's allowlisted package queries always run against the real binaries, overriding `APPATTIC_HOST_EXEC_FIXTURE` and the macOS fixture default |
 | `APPATTIC_HOST_EXEC_FIXTURE` | Linux window, core host | On: serve the built-in fixtures instead of live queries. A non-macOS host runs live by default; a macOS host uses fixtures unless `APPATTIC_HOST_EXEC_LIVE` is on |
-| `APPATTIC_PAGE` | windows | Start page: `overview` (default), `leftovers`, `stale`, `outdated`, `packages`, `disk`, `settings`. An unknown name is reported on stderr and opens the overview |
+| `APPATTIC_PAGE` | windows | Start page: `overview` (default), `leftovers`, `stale`, `outdated`, `packages`, `disk`, `settings` (on macOS, the Settings window over the overview). An unknown name is reported on stderr and opens the overview |
 | `NO_COLOR` | CLI | Non-empty disables ANSI color |
 | `TERM` | CLI | `dumb` disables ANSI color |
 | `COLORFGBG` | CLI | Terminal `fg;bg`, picks the light or dark status colors. Unset uses the light set |
@@ -183,7 +183,7 @@ Empty or relative XDG paths are ignored per the XDG Base Directory specification
 
 `./run.sh --ui` opens the window: `AppAttic.app` or `AppAtticUI` on macOS (also `open AppAttic.app`), `appattic-qt` on Linux, preferring `ui/linux-qt/build-release/` over `ui/linux-qt/build/`. `man appattic-qt` (`packaging/appattic-qt.1`) documents the Linux window's options and environment.
 
-The sidebar has Overview, Leftovers, Stale Apps, Outdated, Packages, Disk Usage, and Settings. The macOS window shows a saved scan under 24 hours old at once, and a background fingerprint check rescans when apps, package managers, tools, Steam/CrossOver, or leftovers changed. The Linux window always scans live. In both, a run that removes leftovers, updates packages, or marks packages manual drops the shared saved scan and rescans. Ticked rows survive a background refresh while they are still present.
+The sidebar has Overview, Leftovers, Stale Apps, Outdated, Packages, Disk Usage, and, on Linux, Settings; on macOS Settings is its own window (⌘,). The macOS window shows a saved scan under 24 hours old at once, and a background fingerprint check rescans when apps, package managers, tools, Steam/CrossOver, or leftovers changed. The Linux window always scans live. In both, a run that removes leftovers, updates packages, or marks packages manual drops the shared saved scan and rescans. Ticked rows survive a background refresh while they are still present.
 
 Ignore a leftover from its inspector to hide it on later scans; the Linux Settings page lists the hidden paths, and double-clicking one brings it back. Settings also holds confirm-before-running and, on macOS, include system apps. The Linux window does not scan installed system apps.
 

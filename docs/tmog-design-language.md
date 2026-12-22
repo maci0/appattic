@@ -142,7 +142,7 @@ AppAttic does not share TMOG's one C++ core. Two scan stacks ship:
 
 | TMOG language | AppAttic |
 |---------------|----------|
-| Summary, then pages | Overview, then Leftovers, Stale Apps, Outdated, Packages, Disk Usage, Settings |
+| Summary, then pages | Overview, then Leftovers, Stale Apps, Outdated, Packages, Disk Usage, Settings (a ⌘, window on macOS) |
 | Process tree: parent or one node | Package tree: remove unused deps with the parent, or one selected row |
 | Installed apps: sort by size, uninstall | Packages: size column. Remove and mark-manual go through a reviewed `sh` script |
 | Apps vs background | Orphan (distro auto, including dpkg `rc` remnants) vs Global (npm/pnpm/bun `-g`, top-level pip user-site, pipx, uv tool, Deno `~/.deno/bin`) |
