@@ -118,8 +118,7 @@ stage_tree() {
         esac
     done
     # packaging/org.appattic.AppAttic.desktop and appattic.svg are installed by
-    # the rules this configure reads, and the fonts/ directory is compiled in
-    # by appattic.qrc.
+    # the rules this configure reads.
     cp -R "$ROOT/packaging" "$dest/"
     # core/host, because the target compiles embed.c and hostexec.c from it.
     # core/src is not needed to compile, but core/out is what the install rules

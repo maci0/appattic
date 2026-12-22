@@ -12,7 +12,7 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 
-# Format 1 omits resource timestamps; the embedded icons and fonts do not use them.
+# Format 1 omits resource timestamps; the embedded icon does not use them.
 set(CMAKE_AUTORCC_OPTIONS --format-version 1 --compress-algo zlib)
 
 include(CheckPIESupported)
@@ -264,16 +264,6 @@ install(DIRECTORY "${APPATTIC_ROOT}/core/out/"
         PATTERN "*.cwasm"
         PATTERN "*.cwasm.stamp"
 )
-
-# The Michroma font is compiled into the binary, so its SIL OFL grant has to
-# reach the artifact as well: the license is a condition of using the font, and
-# shipping only the .ttf drops it. Every license text in the vendored font
-# directory is installed, because scripts/deps.sh check fails on a font with no
-# grant beside it, and a second font brings its own.
-file(GLOB _appattic_font_licenses "${CMAKE_CURRENT_SOURCE_DIR}/fonts/*.txt")
-foreach(_font_license IN LISTS _appattic_font_licenses)
-    install(FILES "${_font_license}" DESTINATION share/appattic/licenses)
-endforeach()
 
 # Helper coverage for finding.cpp, diskusage.cpp, settings.cpp, and the scan
 # worker's cancel token. It runs no scan: the worker test drives ScanWorker

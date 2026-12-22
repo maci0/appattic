@@ -150,7 +150,7 @@ AppAttic does not share TMOG's one C++ core. Two scan stacks ship:
 | Inspect sockets and files | Inspector: path, why, size, manager |
 | Missing meter stays | An absent manager leaves its copy empty. The sidebar item stays. The Linux Installed instrument reads "Not scanned" (`linuxInstalledInstrumentText`) |
 | pacman vs apt | One plugin per manager on Linux. The same families are parsed again in Swift for the CLI and the macOS UI |
-| System light/dark | System appearance only |
+| System light/dark | System appearance only. On Linux the window also takes the desktop's Qt style, palette, fonts, and icon theme |
 | One status palette | Remove, review, and keep use the same three colors in the AppKit window (`Theme.swift`), the Qt window (`toneFrom` in `ui/linux-qt/main.cpp`), and the CLI (`CliTone` in `CLIParse.swift`). Light: `#c01c28`, `#9e6600`, `#1c6e30`. Dark: `#ff453a`, `#ffd60a`, `#30d158`. The CLI reads `COLORFGBG` and falls back to the light set |
 | VFD, bloom, phosphor | Not used. Density follows Finder, Activity Monitor, and GNOME Settings |
 | Uninstall in one gesture | Delete, package remove, mark-manual, and package update ask first when `confirmDelete` is on. The setting defaults to on and can be turned off in Settings, on both the AppKit window and the Qt window. Off runs the reviewed script without the alert. Disk Usage "Move to Trash" still asks in its own alert |

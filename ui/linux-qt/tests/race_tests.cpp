@@ -18,10 +18,11 @@
 #include "finding.h"
 #include "uistyle.h"
 
+#include <QAction>
 #include <QApplication>
-#include <QLabel>
+#include <QComboBox>
 #include <QLineEdit>
-#include <QPushButton>
+#include <QStyle>
 #include <QToolBar>
 #include <QVBoxLayout>
 #include <QWidget>
@@ -268,36 +269,40 @@ int checkLeftoverPoolCancellation() {
     return 0;
 }
 
-/// The list-page toolbar must keep Search, Select All and Rescan on screen at
-/// the window's own minimum width. A `QToolBar` that cannot fit its items
-/// pushes the rightmost ones into the overflow chevron rather than shrinking
-/// them, so a minimum narrower than the toolbar's real content width hid the
-/// primary action and the search field behind a chevron. This builds the same
-/// toolbar the window does and asserts that the width `setMinimumWidthForToolbars`
+/// The list-page toolbar must keep Rescan, Select All, the Kind picker and
+/// Search on screen at the window's own minimum width. A `QToolBar` that
+/// cannot fit its items pushes the rightmost ones into the overflow chevron
+/// rather than shrinking them, so a minimum narrower than the toolbar's real
+/// content width hid controls behind a chevron. This builds the same toolbar
+/// the window does and asserts that the width `setMinimumWidthForToolbars`
 /// derives from it actually holds every control.
 int checkToolbarMinimumWidth() {
     auto *tools = new QToolBar;
     tools->setMovable(false);
-    tools->setToolButtonStyle(Qt::ToolButtonTextOnly);
-    auto *title = new QLabel(QStringLiteral("Stale Apps"));
-    auto *count = new QLabel(QStringLiteral("42 stale apps · 12 Oct 2026, 09:41"));
+    tools->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    auto *rescan = new QAction(
+        aaThemeIcon({"view-refresh"}, QStyle::SP_BrowserReload), QStringLiteral("Rescan"), tools
+    );
+    auto *selectAll = new QAction(
+        aaThemeIcon({"edit-select-all"}, QStyle::SP_DialogYesButton),
+        QStringLiteral("Select All"),
+        tools
+    );
     auto *filler = new QWidget;
     filler->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+    auto *kind = new QComboBox;
+    kind->addItems({QStringLiteral("All"), QStringLiteral("Leaves"), QStringLiteral("Globals")});
+    aaComboFitsLabel(kind);
     auto *search = new QLineEdit;
-    search->setFixedWidth(200);
-    auto *selectAll = new QPushButton(QStringLiteral("Select All"));
-    auto *rescan = new QPushButton(QStringLiteral("Rescan"));
-    tools->addWidget(title);
-    tools->addWidget(count);
+    search->setMaximumWidth(search->fontMetrics().averageCharWidth() * kSearchFieldChars);
+    tools->addAction(rescan);
+    tools->addAction(selectAll);
     tools->addWidget(filler);
-    aaElidableToolbarLabel(title);
-    aaElidableToolbarLabel(count, 90);
+    tools->addWidget(kind);
     tools->addWidget(search);
-    tools->addWidget(selectAll);
-    tools->addWidget(rescan);
 
     const int content = aaToolbarContentWidth(tools);
-    const int sidebar = 220;
+    const int sidebar = 150;
     const int chrome = 40;
     const int minWindow = sidebar + content + chrome;
 
