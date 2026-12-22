@@ -394,7 +394,7 @@ final class CacheTests: XCTestCase {
         let nested = alpha.appendingPathComponent("inner/written.txt")
         try Data("nested".utf8).write(to: nested)
         try FileManager.default.setAttributes(
-            [.modificationDate: Date().addingTimeInterval(3600)], ofItemAtPath: nested.path
+            [.modificationDate: Date().addingTimeInterval(2 * 86_400)], ofItemAtPath: nested.path
         )
         let second = rootInventoryStamp("Caches", dir.path)
         XCTAssertNotEqual(first, second)
@@ -437,7 +437,7 @@ final class CacheTests: XCTestCase {
             FileManager.default.attributesOfItem(atPath: alpha.path)[.modificationDate] as? Date
         )
         let first = rootInventoryStamp("Containers", dir.path)
-        XCTAssertEqual(first, "root:Containers:Alpha@\(alphaMtime.timeIntervalSince1970.bitPattern)", first)
+        XCTAssertEqual(first, "root:Containers:Alpha@\(dayStamp(alphaMtime))", first)
         let nested = alpha.appendingPathComponent("inner/written.txt")
         try Data("nested".utf8).write(to: nested)
         try FileManager.default.setAttributes(
@@ -491,8 +491,8 @@ final class CacheTests: XCTestCase {
         XCTAssertNotEqual(stampJoin(["A!5"]), stampJoin(["A"]) + "!5")
     }
 
-    /// Every entry carries its own `@mtime`, so the escaped name is followed
-    /// by the entry's mtime bits.
+    /// Every entry carries its own `@` mtime day, so the escaped name is
+    /// followed by the entry's day stamp.
     func testRootInventoryStampEscapesCommaInName() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("root-comma-\(UUID().uuidString)")
         let entry = dir.appendingPathComponent("Alpha,Beta")
@@ -503,8 +503,35 @@ final class CacheTests: XCTestCase {
         )
         XCTAssertEqual(
             rootInventoryStamp("Caches", dir.path),
-            "root:Caches:Alpha\\,Beta@\(mtime.timeIntervalSince1970.bitPattern)"
+            "root:Caches:Alpha\\,Beta@\(dayStamp(mtime))"
         )
+    }
+
+    /// An app writing into its own leftover folder during a scan rewrites the
+    /// entry's mtime within the same day. The scan result shows that mtime as
+    /// a date and ages it in whole days, so the root stamp must hold still, or
+    /// the two stamps of every scan disagree and no snapshot is ever kept.
+    /// A write on another day still moves it.
+    func testRootInventoryStampIgnoresRewritesWithinADay() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("root-day-\(UUID().uuidString)")
+        let entry = dir.appendingPathComponent("Alpha")
+        try FileManager.default.createDirectory(at: entry, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let noon = Date(timeIntervalSince1970: 20_000 * 86_400 + 43_200)
+        try FileManager.default.setAttributes([.modificationDate: noon], ofItemAtPath: entry.path)
+        let first = rootInventoryStamp("Caches", dir.path)
+        try FileManager.default.setAttributes(
+            [.modificationDate: noon.addingTimeInterval(60)], ofItemAtPath: entry.path
+        )
+        XCTAssertEqual(rootInventoryStamp("Caches", dir.path), first)
+        try FileManager.default.setAttributes(
+            [.modificationDate: noon.addingTimeInterval(86_400)], ofItemAtPath: entry.path
+        )
+        XCTAssertNotEqual(rootInventoryStamp("Caches", dir.path), first)
+    }
+
+    private func dayStamp(_ date: Date) -> String {
+        "d\(Int((date.timeIntervalSince1970 / 86_400).rounded(.down)))"
     }
 
     func testIncompleteCacheIsAlwaysStale() {

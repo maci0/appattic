@@ -462,8 +462,8 @@ func rootInventoryStamp(
     guard FileManager.default.fileExists(atPath: path, isDirectory: &isDir), isDir.boolValue else {
         return "root:\(stampEscape(label)):missing"
     }
-    // Name *and* mtime, like every other inventory stamp in this file, plus the
-    // nested activity mtime for a directory entry. The entry's own mtime is not
+    // Name *and* mtime day (`MtimePrecision.day`), plus the nested activity
+    // day for a directory entry. The entry's own mtime is not
     // enough: `applyRecentActivity` decides orphaned-vs-active from
     // `probeActivityMtime`, which walks two levels down, so a write to
     // `~/Library/Caches/Foo/inner/file` flips the status to active without
@@ -495,7 +495,7 @@ func rootInventoryStamp(
     let visible = directoryEntryNames(path)
     let probeAll = nested && visible.count <= rootStampProbeEntries
     let ents = stampJoin(visible.map { name in
-        inventoryEntryStamp(dir: path, name: name, includeNestedActivity: probeAll, clock: clock)
+        inventoryEntryStamp(dir: path, name: name, includeNestedActivity: probeAll, precision: .day, clock: clock)
     })
     if nested && !probeAll {
         return "root:\(stampEscape(label)):partial:\(ents)"
@@ -517,17 +517,40 @@ func stampName(dir: String, name: String) -> String {
     return name + "?"
 }
 
+/// How finely an inventory stamp records an mtime.
+enum MtimePrecision {
+    /// Every mtime the filesystem can report: an app bundle or `.desktop`
+    /// file rewritten in place is a different install.
+    case exact
+    /// The UTC day. A leftover's mtime reaches the scan result only as its
+    /// shown date and as an age against `activeDays`, both whole days, so a
+    /// running app writing into its own `Application Support` folder during
+    /// a scan must not change the stamp and drop the snapshot.
+    case day
+}
+
+private let secondsPerDay: Double = 86_400
+
+private func mtimeStamp(_ date: Date, _ precision: MtimePrecision) -> String {
+    switch precision {
+    case .exact: return "\(date.timeIntervalSince1970.bitPattern)"
+    case .day: return "d\(Int((date.timeIntervalSince1970 / secondsPerDay).rounded(.down)))"
+    }
+}
+
 func inventoryEntryStamp(
     dir: String,
     name: String,
     includeNestedActivity: Bool = false,
+    precision: MtimePrecision = .exact,
     clock: MonotonicFn = monotonicSeconds
 ) -> String {
     let path = (dir as NSString).appendingPathComponent(name)
     guard let attrs = try? FileManager.default.attributesOfItem(atPath: path),
           let mtime = attrs[.modificationDate] as? Date
     else { return name }
-    var stamp = "\(name.replacingOccurrences(of: "@", with: "\\@"))@\(mtime.timeIntervalSince1970.bitPattern)"
+    let own = mtimeStamp(mtime, precision)
+    var stamp = "\(name.replacingOccurrences(of: "@", with: "\\@"))@\(own)"
     // The nested activity mtime, the value `applyRecentActivity` compares
     // against `activeDays`, carried for a directory so a write below the entry
     // moves the fingerprint. `probeActivityMtime` is the scan's own walk, to
@@ -538,8 +561,9 @@ func inventoryEntryStamp(
     if includeNestedActivity,
        (attrs[.type] as? FileAttributeType) == .typeDirectory,
        let nested = probeActivityMtime(path, clock: clock),
-       nested > mtime {
-        stamp += "!\(nested.timeIntervalSince1970.bitPattern)"
+       nested > mtime,
+       mtimeStamp(nested, precision) != own {
+        stamp += "!\(mtimeStamp(nested, precision))"
     }
     return stamp
 }
