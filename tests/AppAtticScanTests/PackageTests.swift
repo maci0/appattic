@@ -864,6 +864,124 @@ final class PackageTests: XCTestCase {
             "Language tool installed with dpkg for this user, not a project lockfile."
         )
     }
+
+    // MARK: - Container images
+
+    /// An image a container was created from is in use whether the container
+    /// names it by reference, by the `latest` shorthand, or by ID; untagged
+    /// images are named by short ID, the argument `docker image rm` takes.
+    func testDockerStyleImagesSkipImagesAContainerUses() {
+        let images = [
+            #"{"ID":"sha256:aaaaaaaaaaaa1111","Repository":"alpine","Tag":"latest","Size":"7.8MB"}"#,
+            #"{"ID":"sha256:bbbbbbbbbbbb2222","Repository":"redis","Tag":"7","Size":"1.23GB"}"#,
+            #"{"ID":"sha256:cccccccccccc3333","Repository":"nginx","Tag":"1.27","Size":"512kB"}"#,
+            #"{"ID":"dddddddddddd4444","Repository":"<none>","Tag":"<none>","Size":"0B"}"#,
+            #"{"ID":"sha256:eeeeeeeeeeee5555","Repository":"postgres","Tag":"16","Size":"420MB"}"#,
+        ].joined(separator: "\n")
+        let containers = [
+            #"{"Image":"alpine"}"#,
+            #"{"Image":"docker.io/library/redis:7"}"#,
+            #"{"Image":"cccccccccccc"}"#,
+        ].joined(separator: "\n")
+        let rows = parseDockerStyleUnusedImages(images: images, containers: containers, engine: .docker)
+        XCTAssertEqual(rows.map(\.name), ["dddddddddddd", "postgres:16"])
+        XCTAssertEqual(rows.map(\.size_bytes), [0, 420_000_000])
+        XCTAssertEqual(Set(rows.map(\.manager)), ["docker"])
+        XCTAssertEqual(Set(rows.map(\.kind)), ["image"])
+    }
+
+    func testPodmanImagesUseTheContainerCount() {
+        let text = #"[{"Id":"aaaaaaaaaaaa1111","Names":["docker.io/library/alpine:latest"],"Size":7800000,"Containers":1},"#
+            + #"{"Id":"bbbbbbbbbbbb2222","Names":["quay.io/fedora/fedora:41"],"Size":180000000,"Containers":0},"#
+            + #"{"Id":"cccccccccccc3333","Size":5,"Containers":0}]"#
+        let rows = parsePodmanUnusedImages(text)
+        XCTAssertEqual(rows.map(\.name), ["quay.io/fedora/fedora:41", "cccccccccccc"])
+        XCTAssertEqual(rows.map(\.size_bytes), [180_000_000, 5])
+    }
+
+    /// The VM init and builder images belong to Apple's runtime: deleting
+    /// them breaks `container`, so they are never offered.
+    func testAppleContainerImagesSkipRuntimeImagesAndUsedOnes() {
+        let images = #"[{"configuration":{"name":"docker.io/library/alpine:latest"},"variants":[{"size":3},{"size":4}]},"#
+            + #"{"configuration":{"name":"docker.io/library/swift:5.10.1-jammy"},"variants":[{"size":9}]},"#
+            + #"{"configuration":{"name":"ghcr.io/apple/containerization/vminit:0.54.0"},"variants":[{"size":1}]},"#
+            + #"{"configuration":{"name":"ghcr.io/apple/container-builder-shim/builder:0.13.3"},"variants":[{"size":1}]}]"#
+        let containers = #"[{"configuration":{"image":{"reference":"docker.io/library/swift:5.10.1-jammy"}}}]"#
+        let rows = parseAppleContainerUnusedImages(images: images, containers: containers)
+        XCTAssertEqual(rows.map(\.name), ["docker.io/library/alpine:latest"])
+        XCTAssertEqual(rows.first?.size_bytes, 7)
+        XCTAssertEqual(rows.first?.manager, "container")
+    }
+
+    func testParseDecimalSize() {
+        XCTAssertEqual(parseDecimalSize("0B"), 0)
+        XCTAssertEqual(parseDecimalSize("512kB"), 512_000)
+        XCTAssertEqual(parseDecimalSize("7.8MB"), 7_800_000)
+        XCTAssertEqual(parseDecimalSize("1.23GB"), 1_230_000_000)
+        XCTAssertNil(parseDecimalSize("1.2 parsecs"))
+        XCTAssertNil(parseDecimalSize("-5MB"))
+        XCTAssertNil(parseDecimalSize("GB"))
+    }
+
+    /// A stopped engine (Colima down, Docker Desktop quit) lists nothing and is
+    /// not a failed check, or every scan on a laptop with a stopped engine
+    /// would be marked incomplete and never cached. A running engine whose
+    /// container list fails lists nothing too: without it every image would
+    /// read as unused.
+    func testCollectContainerImagesSkipsStoppedEnginesWithoutFailingTheScan() {
+        resetScanCheckFailures()
+        defer { resetScanCheckFailures() }
+        var notes: [String] = []
+        let rows = collectContainerImages(
+            progress: { notes.append($0) },
+            which: { ["docker", "podman", "nerdctl"].contains($0) ? "/usr/bin/\($0)" : nil },
+            run: { cmd, _ in
+                switch (cmd[0], cmd[1]) {
+                case ("/usr/bin/docker", _):
+                    return (1, "", "Cannot connect to the Docker daemon")
+                case ("/usr/bin/podman", _):
+                    return (0, #"[{"Id":"aaaaaaaaaaaa","Names":["alpine:3"],"Size":1,"Containers":0}]"#, "")
+                case ("/usr/bin/nerdctl", "image"):
+                    return (0, #"{"ID":"bbbbbbbbbbbb","Repository":"busybox","Tag":"1","Size":"1MB"}"#, "")
+                default:
+                    return (1, "", "containerd not reachable")
+                }
+            }
+        )
+        XCTAssertEqual(rows.map(\.id), ["podman:alpine:3"])
+        XCTAssertEqual(notes, [
+            "  · docker: engine not running, images not listed",
+            "  · nerdctl: containers not listed, images skipped",
+        ])
+        XCTAssertTrue(scanCheckFailures().isEmpty)
+    }
+
+    func testImageRemoveCommandsAreGuardedPerEngine() {
+        func image(_ name: String, _ manager: String) -> PackageEntry {
+            PackageEntry(name: name, manager: manager, kind: "image")
+        }
+        XCTAssertEqual(
+            packageRemoveCommand(image("alpine:latest", "docker")),
+            guardedRemoveCommand(present: "docker image inspect alpine:latest", remove: "docker image rm alpine:latest")
+        )
+        XCTAssertEqual(
+            packageRemoveCommand(image("quay.io/fedora/fedora:41", "podman")),
+            guardedRemoveCommand(present: "podman image inspect quay.io/fedora/fedora:41",
+                                 remove: "podman image rm quay.io/fedora/fedora:41")
+        )
+        XCTAssertEqual(
+            packageRemoveCommand(image("docker.io/library/alpine:latest", "container")),
+            guardedRemoveCommand(present: "container image inspect docker.io/library/alpine:latest",
+                                 remove: "container image delete docker.io/library/alpine:latest")
+        )
+        XCTAssertFalse(commandNeedsRoot(packageRemoveCommand(image("alpine:latest", "docker"))))
+        XCTAssertEqual(
+            filterPackages([image("a:1", "docker"), PackageEntry(name: "b", manager: "npm", kind: "global")], filter: .images)
+                .map(\.name),
+            ["a:1"]
+        )
+        XCTAssertEqual(packageKindLabel("image"), "Image")
+    }
 }
 
 private func entry(

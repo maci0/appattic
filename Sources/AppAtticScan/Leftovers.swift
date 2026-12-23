@@ -331,7 +331,8 @@ public func scanLeftovers(
     measureSizes: Bool = true,
     now: Date = Date(),
     clock: MonotonicFn = monotonicSeconds,
-    run: CommandRun = runCommand
+    run: CommandRun = runCommand,
+    memo: SizeMemo? = nil
 ) -> ([DataItem], [OrphanAgent]) {
     // One walk of the tool directories feeds both halves of Identity.
     let toolEntries = executableToolEntries(in: nil)
@@ -384,7 +385,7 @@ public func scanLeftovers(
         let toMeasure = items.filter { isListedLeftoverStatus($0.status) && !skipNestedProbe($0) }
         progress("  · measuring sizes for \(toMeasure.count) leftover folders…")
         // One `du -sk` per chunk, not one spawn per folder.
-        let sizes = duSizes(toMeasure.map(\.path), timeout: 6, run: run, clock: clock)
+        let sizes = duSizes(toMeasure.map(\.path), timeout: 6, run: run, clock: clock, memo: memo)
         let measuredIds = Set(toMeasure.map { ObjectIdentifier($0) })
         var dirPaths = Set<String>()
         dirPaths.reserveCapacity(items.count)

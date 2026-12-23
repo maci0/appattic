@@ -25,11 +25,15 @@ public struct ScanCacheFile: Codable, Sendable {
     public var fingerprint: String
     public var includeSystem: Bool
     public var data: ScanData
+    /// Measured folder sizes by path, so the next scan re-measures only
+    /// folders that changed. Absent in files from older versions.
+    public var sizes: [String: SizeMemoEntry]?
 
-    public init(fingerprint: String, includeSystem: Bool, data: ScanData) {
+    public init(fingerprint: String, includeSystem: Bool, data: ScanData, sizes: [String: SizeMemoEntry]? = nil) {
         self.fingerprint = fingerprint
         self.includeSystem = includeSystem
         self.data = data
+        self.sizes = sizes
     }
 }
 
@@ -283,12 +287,13 @@ public func commitScanCache(
     data: ScanData,
     before: String,
     after: String,
+    sizes: [String: SizeMemoEntry]? = nil,
     to url: URL = defaultScanCacheURL()
 ) throws -> Bool {
     if data.incomplete == true { return false }
     guard before == after else { return false }
     try writeScanCache(
-        ScanCacheFile(fingerprint: after, includeSystem: includeSystem, data: data),
+        ScanCacheFile(fingerprint: after, includeSystem: includeSystem, data: data, sizes: sizes),
         to: url
     )
     return true
@@ -313,7 +318,7 @@ public func scanFingerprint(
     clock: MonotonicFn = monotonicSeconds
 ) -> String {
     resetWhichSearchDirectories()
-    var lines: [String] = ["ver:\(appAtticVersion)", "eval:20", "packages:1"]
+    var lines: [String] = ["ver:\(appAtticVersion)", "eval:20", "packages:2"]
     lines.append(contentsOf: fileStamps?() ?? fingerprintFileStamps(which: which, clock: clock))
     if let brew = which("brew") {
         let (_, formulas, _) = run([brew, "list", "--formula", "--versions"], 30)
@@ -323,6 +328,7 @@ public func scanFingerprint(
     }
     if which("wine") != nil { lines.append("path:wine") }
     if which("docker") != nil { lines.append("path:docker") }
+    lines.append(contentsOf: containerEngineStamps(which: which, run: run))
     if let mas = which("mas") {
         let (_, out, _) = run([mas, "list"], 30)
         lines.append("mas:\(stampEscape(out.trimmingCharacters(in: .whitespacesAndNewlines)))")
@@ -462,8 +468,8 @@ func rootInventoryStamp(
     guard FileManager.default.fileExists(atPath: path, isDirectory: &isDir), isDir.boolValue else {
         return "root:\(stampEscape(label)):missing"
     }
-    // Name *and* mtime, like every other inventory stamp in this file, plus the
-    // nested activity mtime for a directory entry. The entry's own mtime is not
+    // Name *and* mtime day (`MtimePrecision.day`), plus the nested activity
+    // day for a directory entry. The entry's own mtime is not
     // enough: `applyRecentActivity` decides orphaned-vs-active from
     // `probeActivityMtime`, which walks two levels down, so a write to
     // `~/Library/Caches/Foo/inner/file` flips the status to active without
@@ -495,7 +501,7 @@ func rootInventoryStamp(
     let visible = directoryEntryNames(path)
     let probeAll = nested && visible.count <= rootStampProbeEntries
     let ents = stampJoin(visible.map { name in
-        inventoryEntryStamp(dir: path, name: name, includeNestedActivity: probeAll, clock: clock)
+        inventoryEntryStamp(dir: path, name: name, includeNestedActivity: probeAll, precision: .day, clock: clock)
     })
     if nested && !probeAll {
         return "root:\(stampEscape(label)):partial:\(ents)"
@@ -517,17 +523,40 @@ func stampName(dir: String, name: String) -> String {
     return name + "?"
 }
 
+/// How finely an inventory stamp records an mtime.
+enum MtimePrecision {
+    /// Every mtime the filesystem can report: an app bundle or `.desktop`
+    /// file rewritten in place is a different install.
+    case exact
+    /// The UTC day. A leftover's mtime reaches the scan result only as its
+    /// shown date and as an age against `activeDays`, both whole days, so a
+    /// running app writing into its own `Application Support` folder during
+    /// a scan must not change the stamp and drop the snapshot.
+    case day
+}
+
+private let secondsPerDay: Double = 86_400
+
+private func mtimeStamp(_ date: Date, _ precision: MtimePrecision) -> String {
+    switch precision {
+    case .exact: return "\(date.timeIntervalSince1970.bitPattern)"
+    case .day: return "d\(Int((date.timeIntervalSince1970 / secondsPerDay).rounded(.down)))"
+    }
+}
+
 func inventoryEntryStamp(
     dir: String,
     name: String,
     includeNestedActivity: Bool = false,
+    precision: MtimePrecision = .exact,
     clock: MonotonicFn = monotonicSeconds
 ) -> String {
     let path = (dir as NSString).appendingPathComponent(name)
     guard let attrs = try? FileManager.default.attributesOfItem(atPath: path),
           let mtime = attrs[.modificationDate] as? Date
     else { return name }
-    var stamp = "\(name.replacingOccurrences(of: "@", with: "\\@"))@\(mtime.timeIntervalSince1970.bitPattern)"
+    let own = mtimeStamp(mtime, precision)
+    var stamp = "\(name.replacingOccurrences(of: "@", with: "\\@"))@\(own)"
     // The nested activity mtime, the value `applyRecentActivity` compares
     // against `activeDays`, carried for a directory so a write below the entry
     // moves the fingerprint. `probeActivityMtime` is the scan's own walk, to
@@ -538,8 +567,9 @@ func inventoryEntryStamp(
     if includeNestedActivity,
        (attrs[.type] as? FileAttributeType) == .typeDirectory,
        let nested = probeActivityMtime(path, clock: clock),
-       nested > mtime {
-        stamp += "!\(nested.timeIntervalSince1970.bitPattern)"
+       nested > mtime,
+       mtimeStamp(nested, precision) != own {
+        stamp += "!\(mtimeStamp(nested, precision))"
     }
     return stamp
 }
@@ -613,10 +643,13 @@ public func resolveScan(
     now: Date = Date(),
     clock: @escaping MonotonicFn = monotonicSeconds,
     fingerprintFn: () -> String = { scanFingerprint() },
-    liveScan: ((Bool) -> ScanData)? = nil
+    liveScan: ((Bool, SizeMemo) -> ScanData)? = nil
 ) -> ResolvedScan {
     let before = fingerprintFn()
-    if !forceLive && !fresh, let cache = loadScanCache(from: cacheURL) {
+    // `fresh` re-measures every folder; anything else reuses the sizes of
+    // folders that did not change, even from a snapshot too stale to serve.
+    let cache = fresh ? nil : loadScanCache(from: cacheURL)
+    if !forceLive, let cache {
         if !isScanCacheStale(cache, includeSystem: includeSystem, fingerprint: before, now: now) {
             var data = cache.data
             data.from_cache = true
@@ -624,7 +657,10 @@ public func resolveScan(
         }
         deleteExpiredScanCache(cache, now: now, at: cacheURL)
     }
-    let data = (liveScan ?? { runFullScan(includeSystem: $0, now: now, clock: clock) })(includeSystem)
+    let memo = SizeMemo(previous: cache?.sizes ?? [:], now: now)
+    let data = (liveScan ?? { includeSystem, memo in
+        runFullScan(includeSystem: includeSystem, now: now, clock: clock, sizeMemo: memo)
+    })(includeSystem, memo)
     let after = fingerprintFn()
     var cacheWriteFailure: String?
     do {
@@ -633,6 +669,7 @@ public func resolveScan(
             data: data,
             before: before,
             after: after,
+            sizes: memo.entries,
             to: cacheURL
         )
         if !committed, data.incomplete != true {

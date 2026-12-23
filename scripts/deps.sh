@@ -64,26 +64,21 @@ EOF
 # One row per third-party file that lives in the tree instead of being fetched,
 # because it ships inside the binary:
 #   name|path|sha256|purl|SPDX license id|license text path|upstream
-# A vendored file is pinned by its own content, so the hash belongs here beside
-# the path rather than in dep-checksums.sha256, which pins downloads. The font
-# is compiled into the Qt resource, so its grant has to ship too: OFL 1.1 wants
-# the license to travel with the font software, which
-# ui/linux-qt/CMakeLists.txt installs next to it. sbom lists the row with its
-# license; check fails when the bytes, the license text, or the row set drifts.
-# No version column: the upstream font carries none to record, and a made-up
-# one is worse than none.
+# Empty while the tree vendors nothing. A vendored file is pinned by its own
+# content, so the hash belongs here beside the path rather than in
+# dep-checksums.sha256, which pins downloads. Its license text has to ship with
+# it, so a row also needs an install rule for that text. sbom lists the row
+# with its license; check fails when the bytes, the license text, or the row
+# set drifts. No version column: a vendored file usually has no upstream
+# release to record, and a made-up one is worse than none.
 VENDORED=$(cat <<'EOF'
-Michroma-Regular.ttf|ui/linux-qt/fonts/Michroma-Regular.ttf|b62301163788bc5b7f8fcac0b74b184e34e1827e577b499ecb724da065098f87|pkg:generic/michroma|OFL-1.1|ui/linux-qt/fonts/Michroma-OFL.txt|https://github.com/googlefonts/Michroma-font
 EOF
 )
 
-# One row per SwiftPM pin: identity|SPDX license id. A pin is third-party code
-# SwiftPM compiles into a shipped binary (AppAtticUI links SwiftCrossUI, which
-# links everything below it), so its grant ships with it exactly as the vendored
-# font's does, and `sbom` records it for the same reason. Without this a
-# consumer reading the inventory cannot tell whether what is in the binary is
-# MIT, Apache-2.0, or the one weak-copyleft package in the set, which is the
-# question a licence review opens the file to answer.
+# One row per SwiftPM pin: identity|SPDX license id. Empty while Package.swift
+# declares no package on any platform. A pin is third-party code SwiftPM
+# compiles into a shipped binary, so its grant ships with it exactly as a
+# vendored file's does, and `sbom` records it for the same reason.
 #
 # Read from each package's LICENSE at its pinned revision, not from its
 # homepage: a fork can relicense, and the pin is what decides what is compiled.
@@ -93,29 +88,8 @@ EOF
 # licence on record for code that is gone.
 #
 # The ids here are SPDX short identifiers, which is the vocabulary CycloneDX
-# licenses[].license.id takes. jpeg is MPL-2.0, which is weak copyleft at
-# file level: it obliges a modified copy of that package's own files to stay
-# MPL, not the whole binary, so it does not reach the rest of AppAttic. It is
-# recorded rather than omitted because it is the one row a reviewer has to read
-# twice, and because a future pin under a copyleft licence is a question worth
-# answering out loud instead of discovering in the inventory.
+# licenses[].license.id takes.
 SWIFTPM_LICENSES=$(cat <<'EOF'
-jpeg|MPL-2.0
-libpng|Libpng
-libwebp|BSD-3-Clause
-swift-cross-ui|MIT
-swift-cwinrt|BSD-3-Clause
-swift-image-formats|MIT
-swift-log|Apache-2.0
-swift-macro-toolkit|Apache-2.0
-swift-mutex|MIT
-swift-syntax|Apache-2.0
-swift-uwp|BSD-3-Clause
-swift-webview2core|BSD-3-Clause
-swift-windowsappsdk|BSD-3-Clause
-swift-windowsfoundation|BSD-3-Clause
-swift-winui|BSD-3-Clause
-zlib|Zlib
 EOF
 )
 
@@ -1085,10 +1059,10 @@ check_swiftpm_declarations() {
 }
 
 # url|version for every .package(url:, .exact()) the platform compiles out of
-# Package.swift. The manifest gates its dependency list on the platform, so the
-# swift-cross-ui package sits in an arm a Linux build never compiles: reading the
-# file as plain text would report that dependency on Linux, where SwiftPM
-# resolves nothing and writes no lockfile. Dropping the #else arm of the one
+# Package.swift. The manifest may gate a dependency on the platform, so a
+# package in the macOS arm would be one a Linux build never compiles: reading
+# the file as plain text would report it on Linux, where SwiftPM resolves
+# nothing and writes no lockfile. Dropping the #else arm of the one
 # `#if os(Linux)` block on Linux reads the manifest the way the platform does.
 manifest_declarations() {
     if [[ "$(uname -s)" != Linux ]]; then
@@ -1263,7 +1237,7 @@ run_sbom() {
     # The runtime the Flatpak bundle carries, which the other two loops cannot
     # see: it is neither a download this tree pins nor a file it vendors. It
     # ships in the bundle, so an inventory that stops at the toolchain and the
-    # vendored font reports a bundle that is mostly somebody else's software as
+    # vendored files reports a bundle that is mostly somebody else's software as
     # if it were only ours.
     local platform platform_branch
     while IFS=$'\t' read -r platform platform_branch; do
@@ -1374,7 +1348,7 @@ artifact_component() {
 
 # A Swift package: artifact_component's shape, plus the SPDX licence, because
 # unlike a downloaded toolchain this code is compiled into the binary the
-# release ships, so its grant travels with it the way the vendored font's does.
+# release ships, so its grant travels with it the way a vendored file's does.
 swiftpm_component() {
     local name="$1" version="$2" purl="$3" url="$4" rev="$5" license="$6"
     printf '    {\n'

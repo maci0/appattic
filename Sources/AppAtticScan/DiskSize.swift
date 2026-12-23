@@ -5,6 +5,81 @@ import Darwin
 import Glibc
 #endif
 
+/// How long a remembered folder size is reused while its stamp holds. The
+/// stamp sees the folder and its direct children, not a write three levels
+/// down, so this bounds how stale such a size can get.
+public let sizeMemoMaxAge: TimeInterval = 6 * 3600
+
+/// One remembered measured folder size, saved with the scan cache.
+public struct SizeMemoEntry: Codable, Sendable, Equatable {
+    public var stamp: String
+    public var bytes: Int
+    public var measuredAt: Date
+
+    public init(stamp: String, bytes: Int, measuredAt: Date) {
+        self.stamp = stamp
+        self.bytes = bytes
+        self.measuredAt = measuredAt
+    }
+}
+
+/// Folder sizes from the last scan, so a rescan runs `du` only on folders that
+/// changed. Collectors run on worker threads, hence the lock. `entries` holds
+/// only the paths this scan asked about, so a folder that is gone drops out
+/// of the next save.
+public final class SizeMemo: @unchecked Sendable {
+    private let lock = NSLock()
+    private let previous: [String: SizeMemoEntry]
+    private var current: [String: SizeMemoEntry] = [:]
+    private let now: Date
+
+    /// Entries from a cache file are untrusted: negative sizes and entries
+    /// from the future are dropped rather than served.
+    public init(previous: [String: SizeMemoEntry] = [:], now: Date = Date()) {
+        self.previous = previous.filter { _, e in
+            e.bytes >= 0 && e.measuredAt <= now && now.timeIntervalSince(e.measuredAt) < sizeMemoMaxAge
+        }
+        self.now = now
+    }
+
+    public var entries: [String: SizeMemoEntry] {
+        lock.lock()
+        defer { lock.unlock() }
+        return current
+    }
+
+    func cachedBytes(_ path: String, stamp: String) -> Int? {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let e = previous[path], e.stamp == stamp else { return nil }
+        current[path] = e
+        return e.bytes
+    }
+
+    func record(_ path: String, stamp: String, bytes: Int) {
+        lock.lock()
+        defer { lock.unlock() }
+        current[path] = SizeMemoEntry(stamp: stamp, bytes: bytes, measuredAt: now)
+    }
+}
+
+/// The folder's own mtime and the newest mtime among its direct children.
+/// Adding, removing or replacing a file one level down moves it, and so does
+/// an app update, which rewrites `Contents` inside the bundle.
+func folderSizeStamp(_ path: String) -> String {
+    func mtime(_ p: String) -> Double? {
+        var st = stat()
+        guard p.withCString({ lstat($0, &st) }) == 0 else { return nil }
+        return unixMtime(st)
+    }
+    guard let own = mtime(path) else { return "" }
+    var newest = own
+    for name in directoryEntryNames(path) {
+        if let m = mtime((path as NSString).appendingPathComponent(name)), m > newest { newest = m }
+    }
+    return "\(own.bitPattern)/\(newest.bitPattern)"
+}
+
 func intFromSizeAttribute(_ raw: Any?) -> Int {
     let v: Int64
     if let u = raw as? UInt64 {
@@ -89,14 +164,28 @@ func parseDuKB(_ out: String) -> (Int, Bool) {
 /// `du` separates size and path with a tab. Paths containing newlines cannot
 /// round-trip through line parsing; unmatched lines fall back safely, but a
 /// mangled fragment could theoretically collide with another queried path.
+///
+/// With a `memo`, a directory whose `folderSizeStamp` matches a remembered
+/// measured size is not measured again, and every measured size is recorded.
 public func duSizes(
     _ paths: [String],
     timeout: TimeInterval = 8,
     run: CommandRun = runCommand,
-    clock: MonotonicFn = monotonicSeconds
+    clock: MonotonicFn = monotonicSeconds,
+    memo: SizeMemo? = nil
 ) -> [String: (Int, Bool)] {
     var out: [String: (Int, Bool)] = [:]
     var dirs: [String] = []
+    var stamps: [String: String] = [:]
+    defer {
+        if let memo {
+            for (path, stamp) in stamps where !stamp.isEmpty {
+                if let (bytes, measured) = out[path], measured {
+                    memo.record(path, stamp: stamp, bytes: bytes)
+                }
+            }
+        }
+    }
     for path in paths {
         // One attribute read per path instead of `fileExists` + `fileSize`,
         // which stat'ed every path in the batch twice.
@@ -107,6 +196,14 @@ public func duSizes(
         if (attrs[.type] as? FileAttributeType) != .typeDirectory {
             out[path] = (intFromSizeAttribute(attrs[.size]), true)
             continue
+        }
+        if let memo {
+            let stamp = folderSizeStamp(path)
+            if let bytes = memo.cachedBytes(path, stamp: stamp) {
+                out[path] = (bytes, true)
+                continue
+            }
+            stamps[path] = stamp
         }
         dirs.append(path)
     }

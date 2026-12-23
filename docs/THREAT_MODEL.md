@@ -84,7 +84,7 @@ Evidence: `packaging/flatpak/org.appattic.AppAttic.yml`, `build.sh`, `ui/linux-q
 
 Swift writes private files using `mkstemp` at `0600`, file `fsync`, and atomic rename. Qt settings use `QSaveFile` with owner-only permissions and a file sync after commit. Both attempt a directory sync but do not report its failure. App state directories are narrowed to `0700`; caller-selected export parents are left alone. Permissions are not an integrity check against the same OS account.
 
-Settings and cache JSON are checked before Swift decoding, including control characters in strings. Settings reject unknown keys and invalid types/paths. Cache reads have a 256 MiB size check, a fingerprint, and a 24-hour validity limit. These are parsing and freshness controls, not authentication; they do not prove findings are correct.
+Settings and cache JSON are checked before Swift decoding, including control characters in strings. Settings reject unknown keys and invalid types/paths. Cache reads have a 256 MiB size check, a fingerprint, and a 24-hour validity limit. Remembered folder sizes with a negative size, a future timestamp, or an age past 6 hours are dropped on load. These are parsing and freshness controls, not authentication; they do not prove findings are correct.
 
 Scan exports retain real paths. `config` prints full settings paths, ignored paths, and environment values. Home-path replacement in diagnostic text is useful but is not complete anonymization. See [privacy](privacy.md) for retention and [state recovery](runbooks/state-recovery.md) for backup limitations.
 

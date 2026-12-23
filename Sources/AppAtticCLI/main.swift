@@ -92,8 +92,8 @@ enum AppAtticCLI {
             now: now,
             clock: clock,
             fingerprintFn: { scanFingerprint(clock: clock) },
-            liveScan: { includeSystem in
-                runFullScan(includeSystem: includeSystem, now: now, clock: clock) { msg in
+            liveScan: { includeSystem, memo in
+                runFullScan(includeSystem: includeSystem, now: now, clock: clock, sizeMemo: memo) { msg in
                     fputs(msg + "\n", stderr)
                     fflush(stderr)
                 }
@@ -717,7 +717,7 @@ func printOutdated(_ result: ScanResult) {
 func printPackages(_ result: ScanResult) {
     let pkgs = filterPackages(result.packages, filter: .all)
     print()
-    print(C.bold("PACKAGES: distro orphans and language globals (\(localeCount(pkgs.count)))"))
+    print(C.bold("PACKAGES: distro orphans, language globals, and unused container images (\(localeCount(pkgs.count)))"))
     if pkgs.isEmpty {
         if result.incomplete {
             print(C.yellow("  Nothing found, but a package check failed: this list is incomplete."))
@@ -728,7 +728,7 @@ func printPackages(_ result: ScanResult) {
     }
     var rows: [[String]] = []
     for p in pkgs {
-        let kind = p.kind == "global" ? "Global" : "Orphan"
+        let kind = packageKindLabel(p.kind)
         let kindPaint: (String) -> String = p.kind == "global" ? C.yellow : C.red
         let size = p.size_measured ? humanSize(p.size_bytes ?? 0) : C.dim("unknown")
         rows.append([

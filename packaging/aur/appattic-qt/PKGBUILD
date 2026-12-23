@@ -55,6 +55,4 @@ package() {
   patchelf --set-rpath '$ORIGIN/../lib/appattic' "${pkgdir}/usr/bin/appattic-qt"
   install -Dm644 "${srcdir}/wasmtime-v28.0.0-x86_64-linux-c-api/LICENSE" \
     "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE-wasmtime"
-  install -Dm644 ui/linux-qt/fonts/Michroma-OFL.txt \
-    "${pkgdir}/usr/share/licenses/${pkgname}/Michroma-OFL.txt"
 }

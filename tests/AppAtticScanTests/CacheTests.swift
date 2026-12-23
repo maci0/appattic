@@ -222,7 +222,29 @@ final class CacheTests: XCTestCase {
         let fp = scanFingerprint(which: { _ in nil }, run: { _, _ in (1, "", "") })
         XCTAssertTrue(fp.contains("ver:\(appAtticVersion)"), fp)
         XCTAssertTrue(fp.contains("eval:20"), fp)
-        XCTAssertTrue(fp.contains("packages:1"), fp)
+        XCTAssertTrue(fp.contains("packages:2"), fp)
+    }
+
+    /// A pulled or removed image, or a container that let go of its image,
+    /// changes the Packages page, so it has to move the fingerprint. A stopped
+    /// engine stamps as stopped rather than failing.
+    func testFingerprintStampsContainerEngines() {
+        var images = "sha256:aaa\n"
+        func stamp() -> String {
+            scanFingerprint(
+                which: { ["docker", "podman"].contains($0) ? "/usr/bin/\($0)" : nil },
+                run: { cmd, _ in
+                    if cmd[0] == "/usr/bin/podman" { return (125, "", "cannot connect") }
+                    return (0, cmd.contains("image") ? images : "", "")
+                },
+                fileStamps: { [] }
+            )
+        }
+        let first = stamp()
+        XCTAssertTrue(first.contains("ctr:docker:sha256:aaa"), first)
+        XCTAssertTrue(first.contains("ctr:podman:stopped"), first)
+        images = "sha256:aaa\nsha256:bbb\n"
+        XCTAssertNotEqual(stamp(), first)
     }
 
     func testFingerprintInventoryIncludesHomeLeavesAndSystemAgents() {
@@ -394,7 +416,7 @@ final class CacheTests: XCTestCase {
         let nested = alpha.appendingPathComponent("inner/written.txt")
         try Data("nested".utf8).write(to: nested)
         try FileManager.default.setAttributes(
-            [.modificationDate: Date().addingTimeInterval(3600)], ofItemAtPath: nested.path
+            [.modificationDate: Date().addingTimeInterval(2 * 86_400)], ofItemAtPath: nested.path
         )
         let second = rootInventoryStamp("Caches", dir.path)
         XCTAssertNotEqual(first, second)
@@ -437,7 +459,7 @@ final class CacheTests: XCTestCase {
             FileManager.default.attributesOfItem(atPath: alpha.path)[.modificationDate] as? Date
         )
         let first = rootInventoryStamp("Containers", dir.path)
-        XCTAssertEqual(first, "root:Containers:Alpha@\(alphaMtime.timeIntervalSince1970.bitPattern)", first)
+        XCTAssertEqual(first, "root:Containers:Alpha@\(dayStamp(alphaMtime))", first)
         let nested = alpha.appendingPathComponent("inner/written.txt")
         try Data("nested".utf8).write(to: nested)
         try FileManager.default.setAttributes(
@@ -491,8 +513,8 @@ final class CacheTests: XCTestCase {
         XCTAssertNotEqual(stampJoin(["A!5"]), stampJoin(["A"]) + "!5")
     }
 
-    /// Every entry carries its own `@mtime`, so the escaped name is followed
-    /// by the entry's mtime bits.
+    /// Every entry carries its own `@` mtime day, so the escaped name is
+    /// followed by the entry's day stamp.
     func testRootInventoryStampEscapesCommaInName() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("root-comma-\(UUID().uuidString)")
         let entry = dir.appendingPathComponent("Alpha,Beta")
@@ -503,8 +525,35 @@ final class CacheTests: XCTestCase {
         )
         XCTAssertEqual(
             rootInventoryStamp("Caches", dir.path),
-            "root:Caches:Alpha\\,Beta@\(mtime.timeIntervalSince1970.bitPattern)"
+            "root:Caches:Alpha\\,Beta@\(dayStamp(mtime))"
         )
+    }
+
+    /// An app writing into its own leftover folder during a scan rewrites the
+    /// entry's mtime within the same day. The scan result shows that mtime as
+    /// a date and ages it in whole days, so the root stamp must hold still, or
+    /// the two stamps of every scan disagree and no snapshot is ever kept.
+    /// A write on another day still moves it.
+    func testRootInventoryStampIgnoresRewritesWithinADay() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("root-day-\(UUID().uuidString)")
+        let entry = dir.appendingPathComponent("Alpha")
+        try FileManager.default.createDirectory(at: entry, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let noon = Date(timeIntervalSince1970: 20_000 * 86_400 + 43_200)
+        try FileManager.default.setAttributes([.modificationDate: noon], ofItemAtPath: entry.path)
+        let first = rootInventoryStamp("Caches", dir.path)
+        try FileManager.default.setAttributes(
+            [.modificationDate: noon.addingTimeInterval(60)], ofItemAtPath: entry.path
+        )
+        XCTAssertEqual(rootInventoryStamp("Caches", dir.path), first)
+        try FileManager.default.setAttributes(
+            [.modificationDate: noon.addingTimeInterval(86_400)], ofItemAtPath: entry.path
+        )
+        XCTAssertNotEqual(rootInventoryStamp("Caches", dir.path), first)
+    }
+
+    private func dayStamp(_ date: Date) -> String {
+        "d\(Int((date.timeIntervalSince1970 / 86_400).rounded(.down)))"
     }
 
     func testIncompleteCacheIsAlwaysStale() {
@@ -624,7 +673,7 @@ final class CacheTests: XCTestCase {
             forceLive: true,
             cacheURL: blocked.appendingPathComponent("last-scan.json"),
             fingerprintFn: { "a" },
-            liveScan: { _ in sampleScanData(scannedAt: "2026-08-17T13:00:00Z") }
+            liveScan: { _, _ in sampleScanData(scannedAt: "2026-08-17T13:00:00Z") }
         )
         XCTAssertFalse(resolved.fromCache)
         XCTAssertEqual(resolved.data.scanned_at, "2026-08-17T13:00:00Z")
@@ -652,7 +701,7 @@ final class CacheTests: XCTestCase {
                 defer { call += 1 }
                 return stamps[min(call, stamps.count - 1)]
             },
-            liveScan: { _ in sampleScanData(scannedAt: "2026-08-17T13:00:00Z") }
+            liveScan: { _, _ in sampleScanData(scannedAt: "2026-08-17T13:00:00Z") }
         )
 
         XCTAssertFalse(resolved.fromCache)
@@ -665,6 +714,40 @@ final class CacheTests: XCTestCase {
             "installed software changed while the scan was running"
         )
         XCTAssertNil(loadScanCache(from: url), "a moved fingerprint must not stamp the cache")
+    }
+
+    /// Folder sizes one scan measured reach the next live scan through the
+    /// cache file, even a forced one; `fresh` starts from nothing.
+    func testResolveScanCarriesSizeMemoToTheNextLiveScan() throws {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("appattic-cache-memo-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let now = Date()
+        func scan(fresh: Bool, check: @escaping (SizeMemo) -> Void) {
+            _ = resolveScan(
+                includeSystem: false,
+                fresh: fresh,
+                forceLive: true,
+                cacheURL: url,
+                now: now,
+                fingerprintFn: { "a" },
+                liveScan: { _, memo in
+                    check(memo)
+                    memo.record("/Applications/Example.app", stamp: "s", bytes: 5)
+                    return sampleScanData(scannedAt: isoString(now) ?? "")
+                }
+            )
+        }
+        scan(fresh: true) { memo in
+            XCTAssertNil(memo.cachedBytes("/Applications/Example.app", stamp: "s"))
+        }
+        XCTAssertEqual(loadScanCache(from: url)?.sizes?["/Applications/Example.app"]?.bytes, 5)
+        scan(fresh: false) { memo in
+            XCTAssertEqual(memo.cachedBytes("/Applications/Example.app", stamp: "s"), 5)
+        }
+        scan(fresh: true) { memo in
+            XCTAssertNil(memo.cachedBytes("/Applications/Example.app", stamp: "s"))
+        }
     }
 
     /// A regular file standing where the cache directory must be: creating the
@@ -794,7 +877,7 @@ final class CacheTests: XCTestCase {
             cacheURL: url,
             now: now,
             fingerprintFn: { "old" },
-            liveScan: { _ in live }
+            liveScan: { _, _ in live }
         )
         XCTAssertFalse(result.fromCache)
         XCTAssertEqual(result.data.scanned_at, live.scanned_at)

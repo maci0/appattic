@@ -263,6 +263,60 @@ final class DiskSizeTests: XCTestCase {
     }
 
 
+    /// A rescan does not run `du` on a folder whose stamp matches the size the
+    /// last scan saved, and measures it again once a child changes.
+    func testDuSizesReusesRememberedSizeUntilFolderChanges() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("du-memo-\(UUID().uuidString)")
+        let child = dir.appendingPathComponent("f.bin")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        try Data(repeating: 0x65, count: 100).write(to: child)
+        let then = Date(timeIntervalSince1970: 1_700_000_000)
+        try FileManager.default.setAttributes([.modificationDate: then], ofItemAtPath: child.path)
+        try FileManager.default.setAttributes([.modificationDate: then], ofItemAtPath: dir.path)
+        var spawns = 0
+        let run: CommandRun = { _, _ in
+            spawns += 1
+            return (0, "8\t\(dir.path)\n", "")
+        }
+        let now = Date()
+        let first = SizeMemo(now: now)
+        XCTAssertEqual(duSizes([dir.path], run: run, memo: first)[dir.path]?.0, 8192)
+        XCTAssertEqual(spawns, 1)
+        XCTAssertEqual(first.entries[dir.path]?.bytes, 8192)
+
+        let second = SizeMemo(previous: first.entries, now: now.addingTimeInterval(60))
+        let reused = duSizes([dir.path], run: run, memo: second)[dir.path]
+        XCTAssertEqual(spawns, 1, "an unchanged folder must not be measured again")
+        XCTAssertEqual(reused?.0, 8192)
+        XCTAssertEqual(reused?.1, true)
+        XCTAssertEqual(second.entries[dir.path]?.bytes, 8192, "a reused size is saved again")
+
+        try FileManager.default.setAttributes(
+            [.modificationDate: then.addingTimeInterval(5)], ofItemAtPath: child.path
+        )
+        let third = SizeMemo(previous: second.entries, now: now.addingTimeInterval(120))
+        _ = duSizes([dir.path], run: run, memo: third)
+        XCTAssertEqual(spawns, 2, "a changed child must be measured again")
+    }
+
+    /// Entries come from a file anything running as the account can write.
+    func testSizeMemoDropsUntrustedAndExpiredEntries() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let memo = SizeMemo(previous: [
+            "/ok": SizeMemoEntry(stamp: "s", bytes: 1, measuredAt: now.addingTimeInterval(-60)),
+            "/negative": SizeMemoEntry(stamp: "s", bytes: -1, measuredAt: now),
+            "/future": SizeMemoEntry(stamp: "s", bytes: 1, measuredAt: now.addingTimeInterval(60)),
+            "/old": SizeMemoEntry(stamp: "s", bytes: 1, measuredAt: now.addingTimeInterval(-sizeMemoMaxAge)),
+        ], now: now)
+        XCTAssertEqual(memo.cachedBytes("/ok", stamp: "s"), 1)
+        XCTAssertNil(memo.cachedBytes("/ok", stamp: "other"))
+        XCTAssertNil(memo.cachedBytes("/negative", stamp: "s"))
+        XCTAssertNil(memo.cachedBytes("/future", stamp: "s"))
+        XCTAssertNil(memo.cachedBytes("/old", stamp: "s"))
+        XCTAssertEqual(Set(memo.entries.keys), ["/ok"])
+    }
+
     func testDuSizesFilePathsNeedNoSpawn() throws {
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("du-batch-file-\(UUID().uuidString).bin")

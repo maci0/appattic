@@ -27,7 +27,6 @@
 #include <QMenu>
 #include <QMessageBox>
 #include <QProgressBar>
-#include <QPushButton>
 #include <QSignalBlocker>
 #include <QSizePolicy>
 #include <QSplitter>
@@ -217,20 +216,16 @@ public:
     QLabel *status = nullptr;
     QLabel *progressLabel = nullptr;
     QProgressBar *progress = nullptr;
-    QPushButton *stopBtn = nullptr;
-    QPushButton *rescanBtn = nullptr;
-    QPushButton *upBtn = nullptr;
-    QPushButton *openBtn = nullptr;
-    QPushButton *trashBtn = nullptr;
+    QAction *stopAct = nullptr;
+    QAction *rescanAct = nullptr;
+    QAction *upAct = nullptr;
+    QAction *openAct = nullptr;
+    QAction *trashAct = nullptr;
     QComboBox *chartMode = nullptr;
     QComboBox *sizeMode = nullptr;
     QCheckBox *oneFs = nullptr;
     QLineEdit *search = nullptr;
-    QPushButton *devicesBtn = nullptr;
-    QPushButton *backBtn = nullptr;
-    // The toolbar action, not the button: QToolBar keeps a widget visible
-    // while its action is visible, so hide() on the button alone leaves Back
-    // on the devices list before any scan exists.
+    QAction *devicesAct = nullptr;
     QAction *backAct = nullptr;
     QThread *thread = nullptr;
     DiskScanWorker *worker = nullptr;
@@ -288,37 +283,37 @@ DiskPage::DiskPage(QWidget *parent) : QWidget(parent), d(new Impl) {
     auto *lv = new QVBoxLayout(d->locations);
     lv->setContentsMargins(0, 0, 0, 0);
     lv->setSpacing(0);
+    auto *scanBar = new QToolBar;
+    scanBar->setMovable(false);
+    scanBar->setFloatable(false);
+    scanBar->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    scanBar->setContextMenuPolicy(Qt::PreventContextMenu);
+    d->backAct = scanBar->addAction(
+        aaThemeIcon({"go-previous"}, QStyle::SP_ArrowBack), QStringLiteral("Back"));
+    d->backAct->setToolTip(QStringLiteral("Return to the disk scan in progress"));
+    d->backAct->setVisible(false);
+    QAction *homeAct = scanBar->addAction(
+        aaThemeIcon({"user-home", "go-home"}, QStyle::SP_DirHomeIcon), QStringLiteral("Scan Home"));
+    QAction *folderAct = scanBar->addAction(
+        aaThemeIcon({"folder-open", "document-open-folder"}, QStyle::SP_DirOpenIcon),
+        QStringLiteral("Scan Folder"));
+    QAction *fsAct = scanBar->addAction(
+        aaThemeIcon({"drive-harddisk"}, QStyle::SP_DriveHDIcon), QStringLiteral("Scan File System"));
+    QAction *remoteAct = scanBar->addAction(
+        aaThemeIcon({"folder-remote", "network-server"}, QStyle::SP_DriveNetIcon),
+        QStringLiteral("Scan Remote"));
+    homeAct->setToolTip(QStringLiteral("Scan your home folder"));
+    folderAct->setToolTip(QStringLiteral("Scan a local folder, including FUSE or network mounts"));
+    fsAct->setToolTip(QStringLiteral("Scan the root file system without crossing into other devices"));
+    remoteAct->setToolTip(QStringLiteral("Scan a mounted network folder (sshfs, SMB, gvfs)"));
+    lv->addWidget(scanBar);
     auto *intro = new QLabel(
         QStringLiteral("Scan a folder or storage device. Double-click a row to scan it.")
     );
     intro->setWordWrap(true);
-    intro->setFont(aaSmallFont());
     intro->setForegroundRole(QPalette::PlaceholderText);
-    intro->setContentsMargins(kSpaceLg, kSpaceMd, kSpaceLg, kSpaceSm);
+    intro->setContentsMargins(aaStyleMargins(intro));
     lv->addWidget(intro);
-    auto *scanBar = new QToolBar;
-    scanBar->setMovable(false);
-    scanBar->setFloatable(false);
-    scanBar->setIconSize(QSize(16, 16));
-    scanBar->setToolButtonStyle(Qt::ToolButtonTextOnly);
-    scanBar->setContextMenuPolicy(Qt::PreventContextMenu);
-    auto *homeBtn = new QPushButton(QStringLiteral("Scan Home"));
-    auto *folderBtn = new QPushButton(QStringLiteral("Scan Folder"));
-    auto *fsBtn = new QPushButton(QStringLiteral("Scan File System"));
-    auto *remoteBtn = new QPushButton(QStringLiteral("Scan Remote"));
-    d->backBtn = new QPushButton(QStringLiteral("Back"));
-    d->backBtn->setToolTip(QStringLiteral("Return to the disk scan in progress"));
-    homeBtn->setToolTip(QStringLiteral("Scan your home folder"));
-    folderBtn->setToolTip(QStringLiteral("Scan a local folder, including FUSE or network mounts"));
-    fsBtn->setToolTip(QStringLiteral("Scan the root file system without crossing into other devices"));
-    remoteBtn->setToolTip(QStringLiteral("Scan a mounted network folder (sshfs, SMB, gvfs)"));
-    scanBar->addWidget(homeBtn);
-    scanBar->addWidget(folderBtn);
-    scanBar->addWidget(fsBtn);
-    scanBar->addWidget(remoteBtn);
-    d->backAct = scanBar->addWidget(d->backBtn);
-    d->backAct->setVisible(false);
-    lv->addWidget(scanBar);
     d->volumes = new QTreeWidget;
     d->volumes->setColumnCount(6);
     d->volumes->setHeaderLabels({
@@ -363,23 +358,14 @@ DiskPage::DiskPage(QWidget *parent) : QWidget(parent), d(new Impl) {
     d->tools = tools;
     tools->setMovable(false);
     tools->setFloatable(false);
-    tools->setIconSize(QSize(16, 16));
-    tools->setToolButtonStyle(Qt::ToolButtonTextOnly);
+    tools->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     tools->setContextMenuPolicy(Qt::PreventContextMenu);
     d->crumb = new QLabel;
     // The breadcrumb is a path read off the filesystem, and "Qt::AutoText"
     // would render a directory named "<i>" as markup instead of as a name.
     d->crumb->setTextFormat(Qt::PlainText);
     d->crumb->setTextInteractionFlags(Qt::TextSelectableByMouse);
-    d->crumb->setContentsMargins(kSpaceSm, 0, kSpaceSm, 0);
     d->crumb->setAccessibleName(QStringLiteral("Folder shown"));
-    d->devicesBtn = new QPushButton(QStringLiteral("Devices"));
-    d->devicesBtn->setToolTip(QStringLiteral("Back to the device and folder list"));
-    d->stopBtn = new QPushButton(QStringLiteral("Stop"));
-    d->rescanBtn = new QPushButton(QStringLiteral("Rescan"));
-    d->upBtn = new QPushButton(QStringLiteral("Up"));
-    d->openBtn = new QPushButton(QStringLiteral("Open"));
-    d->trashBtn = new QPushButton(QStringLiteral("Move to Trash"));
     d->chartMode = new QComboBox;
     d->chartMode->setToolTip(QStringLiteral("How the size chart draws the folders"));
     d->chartMode->setAccessibleName(QStringLiteral("Chart style"));
@@ -405,13 +391,15 @@ DiskPage::DiskPage(QWidget *parent) : QWidget(parent), d(new Impl) {
     d->search = new QLineEdit;
     d->search->setPlaceholderText(QStringLiteral("Search"));
     d->search->setClearButtonEnabled(true);
-    d->search->setFixedWidth(180);
+    d->search->setMaximumWidth(d->search->fontMetrics().averageCharWidth() * kSearchFieldChars);
     d->search->setToolTip(QStringLiteral("Filter the scanned folders by name or path"));
     // A placeholder is a hint that disappears as soon as the box has text, so
     // it names the field to a screen reader only while the field is empty.
     // "Search" on its own also does not say what is searched.
     d->search->setAccessibleName(QStringLiteral("Search scanned folders"));
-    tools->addWidget(d->devicesBtn);
+    d->devicesAct = tools->addAction(
+        aaThemeIcon({"go-previous"}, QStyle::SP_ArrowBack), QStringLiteral("Devices"));
+    d->devicesAct->setToolTip(QStringLiteral("Back to the device and folder list"));
     tools->addWidget(d->crumb);
     auto *diskSpacer = new QWidget;
     diskSpacer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
@@ -426,11 +414,26 @@ DiskPage::DiskPage(QWidget *parent) : QWidget(parent), d(new Impl) {
        elides instead; the label is selectable and the page status line under
        the tree prints the same path, so nothing is lost by shortening it. */
     aaElidableToolbarLabel(d->crumb, 140);
-    tools->addWidget(d->stopBtn);
-    tools->addWidget(d->rescanBtn);
-    tools->addWidget(d->upBtn);
-    tools->addWidget(d->openBtn);
-    tools->addWidget(d->trashBtn);
+    d->stopAct = tools->addAction(
+        aaThemeIcon({"process-stop"}, QStyle::SP_BrowserStop), QStringLiteral("Stop"));
+    d->rescanAct = tools->addAction(
+        aaThemeIcon({"view-refresh"}, QStyle::SP_BrowserReload), QStringLiteral("Rescan"));
+    d->upAct = tools->addAction(
+        aaThemeIcon({"go-up"}, QStyle::SP_FileDialogToParent), QStringLiteral("Up"));
+    d->openAct = tools->addAction(
+        aaThemeIcon({"document-open-folder", "folder-open"}, QStyle::SP_DirOpenIcon),
+        QStringLiteral("Open"));
+    d->trashAct = tools->addAction(
+        aaThemeIcon({"user-trash", "edit-delete"}, QStyle::SP_TrashIcon),
+        QStringLiteral("Move to Trash"));
+    // Low priority drops the label beside the icon, the way a file manager's
+    // navigation buttons show, so the toolbar fits the default window. The
+    // label stays in the tooltip and the accessible name. Move to Trash keeps
+    // its label: a destructive verb should not be an icon alone.
+    for (QAction *a : {d->stopAct, d->rescanAct, d->upAct, d->openAct}) {
+        a->setPriority(QAction::LowPriority);
+    }
+    tools->addSeparator();
     tools->addWidget(d->chartMode);
     tools->addWidget(d->sizeMode);
     tools->addWidget(d->oneFs);
@@ -438,16 +441,13 @@ DiskPage::DiskPage(QWidget *parent) : QWidget(parent), d(new Impl) {
     sv->addWidget(tools);
     auto *prog = new QWidget;
     auto *ph = new QHBoxLayout(prog);
-    ph->setContentsMargins(kSpaceLg, 0, kSpaceLg, kSpaceSm);
     d->progress = new QProgressBar;
     d->progress->setRange(0, 0);
     d->progress->setTextVisible(false);
-    d->progress->setMaximumHeight(6);
     d->progressLabel = new QLabel;
     // Both this and `status` carry a path read off the filesystem, which is
     // not markup.
     d->progressLabel->setTextFormat(Qt::PlainText);
-    d->progressLabel->setFont(aaSmallFont());
     d->progressLabel->setForegroundRole(QPalette::PlaceholderText);
     ph->addWidget(d->progress, 1);
     ph->addWidget(d->progressLabel, 2);
@@ -456,7 +456,6 @@ DiskPage::DiskPage(QWidget *parent) : QWidget(parent), d(new Impl) {
     d->progressLabel->hide();
 
     auto *split = new QSplitter(Qt::Horizontal);
-    split->setHandleWidth(1);
     d->tree = new QTreeWidget;
     d->tree->setItemDelegate(new DiskRowDelegate(d->tree));
     d->tree->setColumnCount(5);
@@ -470,7 +469,6 @@ DiskPage::DiskPage(QWidget *parent) : QWidget(parent), d(new Impl) {
     d->tree->setUniformRowHeights(true);
     d->tree->setSelectionMode(QAbstractItemView::SingleSelection);
     d->tree->header()->setStretchLastSection(true);
-    d->tree->header()->setHighlightSections(false);
     d->tree->setFrameShape(QFrame::NoFrame);
     d->tree->setTextElideMode(Qt::ElideRight);
     d->tree->setContextMenuPolicy(Qt::CustomContextMenu);
@@ -484,12 +482,10 @@ DiskPage::DiskPage(QWidget *parent) : QWidget(parent), d(new Impl) {
     split->addWidget(d->chart);
     split->setStretchFactor(0, 1);
     split->setStretchFactor(1, 1);
-    split->setSizes({520, 420});
     sv->addWidget(split, 1);
     d->status = new QLabel;
     d->status->setTextFormat(Qt::PlainText);
-    d->status->setFont(aaSmallFont());
-    d->status->setContentsMargins(kSpaceLg, kSpaceSm, kSpaceLg, kSpaceSm);
+    d->status->setContentsMargins(aaStyleMargins(d->status));
     d->status->setForegroundRole(QPalette::PlaceholderText);
     d->status->setAccessibleName(QStringLiteral("Disk scan status"));
     sv->addWidget(d->status);
@@ -500,12 +496,12 @@ DiskPage::DiskPage(QWidget *parent) : QWidget(parent), d(new Impl) {
     d->worker->moveToThread(d->thread);
     d->thread->start();
 
-    connect(homeBtn, &QPushButton::clicked, this, &DiskPage::scanHome);
-    connect(folderBtn, &QPushButton::clicked, this, &DiskPage::scanFolder);
-    connect(fsBtn, &QPushButton::clicked, this, &DiskPage::scanFilesystem);
-    connect(remoteBtn, &QPushButton::clicked, this, &DiskPage::scanRemote);
-    connect(d->backBtn, &QPushButton::clicked, this, [this] { showScan(); });
-    connect(d->devicesBtn, &QPushButton::clicked, this, [this] { showLocations(); });
+    connect(homeAct, &QAction::triggered, this, &DiskPage::scanHome);
+    connect(folderAct, &QAction::triggered, this, &DiskPage::scanFolder);
+    connect(fsAct, &QAction::triggered, this, &DiskPage::scanFilesystem);
+    connect(remoteAct, &QAction::triggered, this, &DiskPage::scanRemote);
+    connect(d->backAct, &QAction::triggered, this, [this] { showScan(); });
+    connect(d->devicesAct, &QAction::triggered, this, [this] { showLocations(); });
     connect(d->volumes, &QTreeWidget::itemActivated, this, [this](QTreeWidgetItem *it, int) {
         if (!it) return;
         startScan(it->data(1, Qt::UserRole).toString());
@@ -516,11 +512,11 @@ DiskPage::DiskPage(QWidget *parent) : QWidget(parent), d(new Impl) {
         if (!it) return;
         startScan(it->data(1, Qt::UserRole).toString());
     });
-    connect(d->stopBtn, &QPushButton::clicked, this, [this] { stopScan(); });
-    connect(d->rescanBtn, &QPushButton::clicked, this, [this] { rescan(); });
-    connect(d->upBtn, &QPushButton::clicked, this, [this] { goUp(); });
-    connect(d->openBtn, &QPushButton::clicked, this, [this] { openSelected(); });
-    connect(d->trashBtn, &QPushButton::clicked, this, [this] { trashSelected(); });
+    connect(d->stopAct, &QAction::triggered, this, [this] { stopScan(); });
+    connect(d->rescanAct, &QAction::triggered, this, [this] { rescan(); });
+    connect(d->upAct, &QAction::triggered, this, [this] { goUp(); });
+    connect(d->openAct, &QAction::triggered, this, [this] { openSelected(); });
+    connect(d->trashAct, &QAction::triggered, this, [this] { trashSelected(); });
     connect(d->chartMode, &QComboBox::currentIndexChanged, this, [this] {
         d->chart->setMode(DiskChart::Mode(d->chartMode->currentData().toInt()));
     });
@@ -1152,15 +1148,15 @@ void DiskPage::goUp() {
 
 void DiskPage::updateChrome() {
     const bool scanning = m_scanning;
-    d->stopBtn->setEnabled(scanning);
-    d->rescanBtn->setEnabled(!scanning && !d->scanPath.isEmpty());
+    d->stopAct->setEnabled(scanning);
+    d->rescanAct->setEnabled(!scanning && !d->scanPath.isEmpty());
     // Same busy state as the other scan controls: the walk reads this at its
     // start, so changing it mid-scan would promise something the run ignores.
     d->oneFs->setEnabled(!scanning);
     DiskNode *view = d->chart->viewRoot();
-    d->upBtn->setEnabled(!scanning && view && view->parent);
-    d->openBtn->setEnabled(d->selected);
-    d->trashBtn->setEnabled(diskTrashAllowed(scanning, d->selected, d->root));
+    d->upAct->setEnabled(!scanning && view && view->parent);
+    d->openAct->setEnabled(d->selected);
+    d->trashAct->setEnabled(diskTrashAllowed(scanning, d->selected, d->root));
     d->crumb->setText(view ? view->path : (d->scanPath.isEmpty() ? QStringLiteral("Devices") : d->scanPath));
     if (d->root && !scanning) {
         if (d->filterMatches >= 0) {

@@ -856,7 +856,7 @@ final class ResolveScanTests: XCTestCase {
             cacheURL: cacheURL,
             now: parseISODate("2026-08-17T12:30:00Z")!,
             fingerprintFn: { "fp" },
-            liveScan: { _ in
+            liveScan: { _, _ in
                 liveCalls += 1
                 return sampleScanData(scannedAt: "2026-08-17T13:00:00Z")
             }
@@ -883,7 +883,7 @@ final class ResolveScanTests: XCTestCase {
             cacheURL: cacheURL,
             now: parseISODate("2026-08-17T12:30:00Z")!,
             fingerprintFn: { "fp" },
-            liveScan: { _ in
+            liveScan: { _, _ in
                 liveCalls += 1
                 return live
             }
@@ -900,7 +900,7 @@ final class ResolveScanTests: XCTestCase {
             cacheURL: cacheURL,
             now: parseISODate("2026-08-17T12:30:00Z")!,
             fingerprintFn: { "fp" },
-            liveScan: { _ in
+            liveScan: { _, _ in
                 liveCalls += 1
                 return live
             }
@@ -924,7 +924,7 @@ final class ResolveScanTests: XCTestCase {
             cacheURL: cacheURL,
             now: parseISODate("2026-08-17T12:30:00Z")!,
             fingerprintFn: { "new" },
-            liveScan: { _ in live }
+            liveScan: { _, _ in live }
         )
         XCTAssertFalse(resolved.fromCache)
         let saved = try XCTUnwrap(loadScanCache(from: cacheURL))
@@ -950,7 +950,7 @@ final class ResolveScanTests: XCTestCase {
                 n += 1
                 return n == 1 ? "before" : "after"
             },
-            liveScan: { _ in sampleScanData(scannedAt: "2026-08-17T13:00:00Z") }
+            liveScan: { _, _ in sampleScanData(scannedAt: "2026-08-17T13:00:00Z") }
         )
         XCTAssertFalse(resolved.fromCache)
         XCTAssertEqual(resolved.data.scanned_at, "2026-08-17T13:00:00Z")
@@ -976,7 +976,7 @@ final class ResolveScanTests: XCTestCase {
                 n += 1
                 return n == 1 ? "before" : "after"
             },
-            liveScan: { _ in sampleScanData(scannedAt: "2026-08-17T13:00:00Z") }
+            liveScan: { _, _ in sampleScanData(scannedAt: "2026-08-17T13:00:00Z") }
         )
         XCTAssertNil(loadScanCache(from: cacheURL))
         XCTAssertEqual(n, 2)
@@ -994,7 +994,7 @@ final class ResolveScanTests: XCTestCase {
             cacheURL: cacheURL,
             now: parseISODate("2026-08-17T12:30:00Z")!,
             fingerprintFn: { "fp" },
-            liveScan: { _ in live }
+            liveScan: { _, _ in live }
         )
         XCTAssertNil(loadScanCache(from: cacheURL))
     }

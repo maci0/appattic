@@ -254,7 +254,8 @@ final class DependencyInventoryTests: XCTestCase {
             deps.range(of: "SWIFTPM_LICENSES=$(cat <<'EOF'\n"),
             "scripts/deps.sh has no SWIFTPM_LICENSES table"
         )
-        let rest = deps[start.upperBound...]
+        // From the opener's newline, so an empty table's EOF still matches "\nEOF\n".
+        let rest = deps[deps.index(before: start.upperBound)...]
         let end = try XCTUnwrap(
             rest.range(of: "\nEOF\n"),
             "the SWIFTPM_LICENSES table is not terminated by EOF"
@@ -320,8 +321,10 @@ final class DependencyInventoryTests: XCTestCase {
     /// runs before CI.
     func testSwiftPMLicenseTableMatchesTheLockfile() throws {
         let licenses = try swiftpmLicenses()
-        XCTAssertFalse(licenses.isEmpty)
-        let pinned = Set(try resolvedPins().map(\.identity))
+        // No lockfile is no pins, and then every row is one too many.
+        let hasLockfile = FileManager.default.fileExists(
+            atPath: root.appendingPathComponent("Package.resolved").path)
+        let pinned = hasLockfile ? Set(try resolvedPins().map(\.identity)) : []
         for identity in pinned {
             XCTAssertNotNil(licenses[identity], "\(identity) is pinned with no SPDX licence recorded")
         }

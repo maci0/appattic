@@ -37,6 +37,11 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="3.9.0" date="2026-12-23">
+      <description>
+        <p>The macOS window is rebuilt with native SwiftUI controls, a sidebar, tables and an inspector, with preferences in a Settings window. The Linux Qt window follows the desktop style and drops the bundled title font. Repeat scans reuse cached results and re-measure only folders that changed. The packages page lists unused Docker, Podman, nerdctl and Apple container images. The app icon is redrawn.</p>
+      </description>
+    </release>
     <release version="3.8.1" date="2026-12-21">
       <description>
         <p>Updates the release publishing action used to package AppAttic.</p>

@@ -36,7 +36,7 @@ bash scripts/verify-qt-link.sh           # assert the link proof (ldd + --smoke)
 
 `./build.sh` links the Linux window in the same config as the CLI, each config in its own tree, so a release link never picks up a stale Debug binary. Without Qt it builds the CLI and says so.
 
-On macOS, `build.sh` contains an ad-hoc-signed `AppAttic.app` packaging path, but the current toolchain requirements prevent that path from completing: it enforces Swift 5.10.1, while `AppAtticUI` depends on swift-cross-ui 0.2.1 and needs Swift 6. It falls back to the CLI. Building the macOS UI requires a separate Swift 6 setup outside this pinned workflow; passing Swift 6 to `build.sh` is rejected. SwiftPM names the product `AppAtticUI` so it cannot collide with `appattic` on a case-insensitive volume.
+On macOS, `build.sh` builds the CLI and the SwiftUI window and packages the window as an ad-hoc-signed `AppAttic.app`. It uses the Swift that Xcode or the Command Line Tools ship; `.swift-version` applies only on Linux and `.swift-version-macos-ci` only in the macOS CI job. The window has no package dependencies. In the macOS 27 SDK, `@State` is a macro whose plugin ships only with Xcode, so views use `@ViewState` (`Sources/AppAttic/ViewState.swift`) and the window builds with the Command Line Tools alone. SwiftPM names the product `AppAtticUI` so it cannot collide with `appattic` on a case-insensitive volume.
 
 Build the Linux window on the distro you will run it on. A cross-compile from macOS is not a Linux link, Homebrew Qt is not Linux Qt, and an Ubuntu-built binary is not assumed to start on Arch (glibc differs). Qt discovery looks in the Debian multiarch directory, `/usr/lib`, and `/usr/lib64`, so the same commands work on Fedora and openSUSE. The window's runtime requirements depend on its Qt, Wasmtime, and libc builds. It uses `statx` where libc declares it, falling back to `fstatat`. The CLI and `AppAtticScan` do not link the C host. musl is not a target.
 
@@ -61,7 +61,7 @@ bash scripts/lint.sh
 
 `bash scripts/check.sh --help` lists each mode's steps. `--core` is for work in `core/src/`, `core/host/`, or `packaging/`; it is not the CI gate, and its last line names the Swift steps it skipped. The default mode refuses to start without Swift, so an unrun test cannot pass unnoticed.
 
-Use `scripts/test.sh`, not `swift test`. It passes `--disable-automatic-resolution`, checks the toolchain against `.swift-version`, and sets `APPATTIC_NO_MAC_UI=1` on macOS; a bare `swift test` builds every target, including `AppAtticUI`, and fails on the pinned toolchain. CI calls the same script. Its macOS scan-library and CLI job uses Xcode 16.4 and checks the bundled Swift against `.swift-version-macos-ci`.
+Use `scripts/test.sh`, not `swift test`. It passes `--disable-automatic-resolution`, checks the toolchain against `.swift-version` (on Linux and in CI), and on macOS also compiles the window. On macOS 27 the Command Line Tools ship no XCTest, so the suite needs Xcode there. CI calls the same script. Its macOS job uses Xcode 16.4 and checks the bundled Swift against `.swift-version-macos-ci`.
 
 A filter that matches no test fails rather than passing. `swift test` exits 0 after running zero tests, so a misspelled class reads green; `scripts/test.sh` refuses that, and `core/build.sh` does the same for a `zig test` filter. The Zig filter is scoped to the named module, because `zig test` on one file also runs the tests of every file it imports, and an unscoped name could go green while the module you edited went untested.
 
@@ -96,7 +96,7 @@ The race checks cover the three places that run their own threads: the C host's 
 
 ### CI
 
-`.github/workflows/linux.yml` runs on every push and PR: `lint`, `test` (Ubuntu 24.04: tests, race checks, CLI contract, the three double builds, Qt link), `jammy` (`swift:5.10.1-jammy` container), `archlinux` (Qt link), and `macos` (scan library and CLI). Container images are digest-pinned. Actions are pinned to a commit SHA with a `# vX.Y.Z` comment, which Dependabot (`.github/dependabot.yml`) reads, so pin bumps arrive as PRs. `scripts/deps.sh check` fails when a workflow's Swift version disagrees with `.swift-version`.
+`.github/workflows/linux.yml` runs on every push and PR: `lint`, `test` (Ubuntu 24.04: tests, race checks, CLI contract, the three double builds, Qt link), `jammy` (`swift:5.10.1-jammy` container), `archlinux` (Qt link), and `macos` (tests, which compile the window, and CLI). Container images are digest-pinned. Actions are pinned to a commit SHA with a `# vX.Y.Z` comment, which Dependabot (`.github/dependabot.yml`) reads, so pin bumps arrive as PRs. `scripts/deps.sh check` fails when a workflow's Swift version disagrees with `.swift-version`.
 
 The two Dockerfiles run the same build as CI's Ubuntu and Arch jobs (tests, CLI, Qt window, link proof); no workflow builds them:
 
@@ -121,7 +121,6 @@ bash core/bench.sh [filter-substr]                       # Zig core parsers, Lin
 
 | Variable | Effect |
 |---|---|
-| `APPATTIC_NO_MAC_UI` | `1`/`true`/`yes`/`on` drops the macOS UI target and its Swift 6 dependency, so the package builds on Swift 5.10.1. `scripts/test.sh` sets it on macOS |
 | `APPATTIC_BUILD_JOBS` | Job count for `core/build.sh`, a whole number of at least 1; anything else stops the build |
 | `SOURCE_DATE_EPOCH` | Build date for the reproducible builds and their double-build checks |
 | `WASMTIME_DIR` | Wasmtime C API prefix for building and linking the Linux window; the AppImage and Flatpak builds set it |
@@ -137,7 +136,7 @@ bash scripts/linux-appimage.sh
 # dist/AppAttic-x86_64.AppImage  (aarch64 on arm64 hosts)
 ```
 
-The script downloads pinned linuxdeploy, linuxdeploy-plugin-qt, and appimagetool into `dist/.appimage-tools/`, checks their SHA-256, and fails unless the packed binary's `--smoke` prints `SMOKE=ok`. WASM modules ship under `usr/share/appattic/` and `libwasmtime.so` under `usr/lib/`, reached as `$ORIGIN/../lib`. The image embeds update information pointing at its release's `.zsync`. The script also writes `dist/AppAttic-<arch>.AppImage.sbom.json`, a CycloneDX 1.5 inventory of the pinned third-party inputs: the downloaded tools, the `Package.resolved` pins, and the vendored files (the Michroma title font in `ui/linux-qt/fonts/`, SIL OFL 1.1, compiled into the binary with its license installed beside it).
+The script downloads pinned linuxdeploy, linuxdeploy-plugin-qt, and appimagetool into `dist/.appimage-tools/`, checks their SHA-256, and fails unless the packed binary's `--smoke` prints `SMOKE=ok`. WASM modules ship under `usr/share/appattic/` and `libwasmtime.so` under `usr/lib/`, reached as `$ORIGIN/../lib`. The image embeds update information pointing at its release's `.zsync`. The script also writes `dist/AppAttic-<arch>.AppImage.sbom.json`, a CycloneDX 1.5 inventory of the pinned third-party inputs: the downloaded tools, the `Package.resolved` pins, and any vendored files listed in `scripts/deps.sh`.
 
 ### Flatpak
 

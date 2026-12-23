@@ -348,8 +348,8 @@ private func androidSdkEntryEffect(_ raw: String, home other: String) -> String 
 /// vertical tab, and every Unicode space, and an `APPATTIC_HOST_EXEC_LIVE`
 /// holding `"\n1\n"` then read as on in this report and as off in the host that
 /// actually runs the query — the report claiming a live execvp that never
-/// happened. `Package.swift` trims the same set for `APPATTIC_NO_MAC_UI`, and
-/// `scripts/lint.sh` compares all three so the sets cannot drift again.
+/// happened. `scripts/lint.sh` compares the two sets so they cannot drift
+/// again.
 func configBoolSwitch(_ raw: String) -> Bool {
     let value = configBoolSwitchTrimmed(raw).lowercased()
     return value == "1" || value == "true" || value == "yes" || value == "on"

@@ -122,7 +122,7 @@ private func cliSpecDocument() -> [String: Any] {
             cliData("leftovers", "Orphaned data and PATH overlays from uninstalled apps. \(scan)", effects: "read_only", cardinality: "single", schema: [:]),
             cliData("stale", "Unused installed software. \(scan)", effects: "read_only", cardinality: "single", schema: [:]),
             cliData("outdated", "Installed packages with a newer version available. \(scan)", effects: "read_only", cardinality: "single", schema: [:]),
-            cliData("packages", "Distro orphans and language globals. \(scan)", effects: "read_only", cardinality: "single", schema: [:]),
+            cliData("packages", "Distro orphans, language globals, and unused container images. \(scan)", effects: "read_only", cardinality: "single", schema: [:]),
             cliData(
                 "disk",
                 "Folder sizes under PATH, or the home directory when PATH is omitted.",

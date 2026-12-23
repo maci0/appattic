@@ -295,6 +295,7 @@ public func performScan(
     skipLiveUsage: Bool = false,
     now: Date = Date(),
     clock: MonotonicFn = monotonicSeconds,
+    sizeMemo: SizeMemo? = nil,
     progress: @escaping @Sendable (String) -> Void = { _ in }
 ) -> ScanResult {
     scanLock.lock()
@@ -315,7 +316,7 @@ public func performScan(
     resetWhichSearchDirectories()
 
     phased.advance("Scanning installed applications…")
-    var found = apps ?? findApps(progress: progress, run: run, clock: clock)
+    var found = apps ?? findApps(progress: progress, run: run, clock: clock, memo: sizeMemo)
     let leftoverApps = found
     if !includeSystem {
         found = found.filter { !$0.isSystem }
@@ -347,7 +348,8 @@ public func performScan(
             roots: leftoverRoots,
             now: now,
             clock: clock,
-            run: run
+            run: run,
+            memo: sizeMemo
         )
         result.dataItems = items
         result.orphanAgents = agents
@@ -376,7 +378,7 @@ public func performScan(
     applyOutdated(result.software, pkgs: result.outdated)
     attachSummariesFromSoftware(result.software, pkgs: result.outdated)
     result.verdicts = evaluateAll(result.software, now: now)
-    phased.advance("Listing unused distro packages and language globals…")
+    phased.advance("Listing unused packages, language globals, and container images…")
     result.packages = packages ?? collectPackages(progress: progress, which: which, run: run)
     // A check that ran and failed is an unknown, not an empty list. It reaches
     // the scan cache through `incomplete`, so the next run retries instead of
@@ -404,7 +406,8 @@ public func runFullScan(
     includeSystem: Bool = false,
     now: Date = Date(),
     clock: MonotonicFn = monotonicSeconds,
+    sizeMemo: SizeMemo? = nil,
     progress: @escaping @Sendable (String) -> Void = { _ in }
 ) -> ScanData {
-    performScan(includeSystem: includeSystem, now: now, clock: clock, progress: progress).toScanData()
+    performScan(includeSystem: includeSystem, now: now, clock: clock, sizeMemo: sizeMemo, progress: progress).toScanData()
 }

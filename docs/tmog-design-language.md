@@ -136,13 +136,13 @@ AppAttic does not share TMOG's one C++ core. Two scan stacks ship:
 
 | Surface | UI | Scan |
 |---------|----|------|
-| macOS | SwiftCrossUI on AppKit (`Sources/AppAttic`) | Swift `AppAtticScan` |
+| macOS | SwiftUI (`Sources/AppAttic`) | Swift `AppAtticScan` |
 | Linux | C++ Qt 6 Widgets (`ui/linux-qt`) | Zig WASM plugins through `core/host/embed.c` |
-| Windows | None. WinUI via SwiftCrossUI is not a target in `Package.swift` | None |
+| Windows | None | None |
 
 | TMOG language | AppAttic |
 |---------------|----------|
-| Summary, then pages | Overview, then Leftovers, Stale Apps, Outdated, Packages, Disk Usage, Settings |
+| Summary, then pages | Overview, then Leftovers, Stale Apps, Outdated, Packages, Disk Usage, Settings (a ⌘, window on macOS) |
 | Process tree: parent or one node | Package tree: remove unused deps with the parent, or one selected row |
 | Installed apps: sort by size, uninstall | Packages: size column. Remove and mark-manual go through a reviewed `sh` script |
 | Apps vs background | Orphan (distro auto, including dpkg `rc` remnants) vs Global (npm/pnpm/bun `-g`, top-level pip user-site, pipx, uv tool, Deno `~/.deno/bin`) |
@@ -150,7 +150,7 @@ AppAttic does not share TMOG's one C++ core. Two scan stacks ship:
 | Inspect sockets and files | Inspector: path, why, size, manager |
 | Missing meter stays | An absent manager leaves its copy empty. The sidebar item stays. The Linux Installed instrument reads "Not scanned" (`linuxInstalledInstrumentText`) |
 | pacman vs apt | One plugin per manager on Linux. The same families are parsed again in Swift for the CLI and the macOS UI |
-| System light/dark | System appearance only |
+| System light/dark | System appearance only. On Linux the window also takes the desktop's Qt style, palette, fonts, and icon theme |
 | One status palette | Remove, review, and keep use the same three colors in the AppKit window (`Theme.swift`), the Qt window (`toneFrom` in `ui/linux-qt/main.cpp`), and the CLI (`CliTone` in `CLIParse.swift`). Light: `#c01c28`, `#9e6600`, `#1c6e30`. Dark: `#ff453a`, `#ffd60a`, `#30d158`. The CLI reads `COLORFGBG` and falls back to the light set |
 | VFD, bloom, phosphor | Not used. Density follows Finder, Activity Monitor, and GNOME Settings |
 | Uninstall in one gesture | Delete, package remove, mark-manual, and package update ask first when `confirmDelete` is on. The setting defaults to on and can be turned off in Settings, on both the AppKit window and the Qt window. Off runs the reviewed script without the alert. Disk Usage "Move to Trash" still asks in its own alert |

@@ -1,35 +1,47 @@
 import Foundation
-import SwiftCrossUI
+import Combine
 import AppAtticScan
 
-@ObservableObject
-final class ScannerViewModel {
-    var scanData: ScanData?
-    var isScanning = false
-    var errorMessage: String?
+final class ScannerViewModel: ObservableObject {
+    @Published var scanData: ScanData?
+    @Published var isScanning = false
+    @Published var errorMessage: String?
     /// Settings load/save failures stay visible across scans until dismissed or saved.
-    var holdsSettingsError = false
-    var selectedLeftovers: Set<String> = []
-    var selectedApps: Set<String> = []
-    var selectedOutdated: Set<String> = []
-    var selectedPackages: Set<String> = []
-    var selectedMarkManual: Set<String> = []
-    var searchText = ""
-    var statusText = ""
+    @Published var holdsSettingsError = false
+    @Published var selectedLeftovers: Set<String> = []
+    @Published var selectedApps: Set<String> = []
+    @Published var selectedOutdated: Set<String> = []
+    @Published var selectedPackages: Set<String> = []
+    @Published var selectedMarkManual: Set<String> = []
+    @Published var searchText = ""
+    @Published var statusText = ""
     /// What a finished script run did, carried into the status line of the
     /// rescan that follows it. The rescan writes `statusText` itself, so a
     /// message set before it would be replaced before it was ever read.
-    var pendingNote = ""
-    var ignoredLeftovers: Set<String> = []
-    var progressMessage = "Starting scan…"
+    @Published var pendingNote = ""
+    @Published var ignoredLeftovers: Set<String> = []
+    @Published var progressMessage = "Starting scan…"
 
-    var includeSystem = false
+    /// What the last scan ran with; `includeSystemSetting` is what the next
+    /// one asks for.
+    @Published var includeSystem = false
 
-    @ObservationIgnored private var rowCacheKey = ""
-    @ObservationIgnored private var cachedLeftovers: [LeftoverItem] = []
-    @ObservationIgnored private var cachedStale: [SoftwareItem] = []
-    @ObservationIgnored private var cachedOutdated: [OutdatedEntry] = []
-    @ObservationIgnored private var cachedPackages: [PackageEntry] = []
+    // Settings, shared by the main window and the Settings window.
+    @Published var includeSystemSetting = false
+    @Published var confirmDelete = true
+    /// Saving stays refused while the file on disk failed to load, so a
+    /// broken file is never overwritten with defaults.
+    @Published var settingsLoadFailed = false
+    @Published var settingsLoadError = ""
+    /// Asked once at launch and after a restore, so the restore button is
+    /// disabled rather than failing on click when there is nothing to put back.
+    @Published var settingsBackupIsThere = false
+
+    private var rowCacheKey = ""
+    private var cachedLeftovers: [LeftoverItem] = []
+    private var cachedStale: [SoftwareItem] = []
+    private var cachedOutdated: [OutdatedEntry] = []
+    private var cachedPackages: [PackageEntry] = []
 
     var leftoverRows: [LeftoverItem] {
         refreshRowCacheIfNeeded()
@@ -253,9 +265,13 @@ final class ScannerViewModel {
             let clock = monotonicSeconds
             let before = scanFingerprint(clock: clock)
             let now = Date()
-            let result = runFullScan(includeSystem: includeSystem, now: now, clock: clock) { msg in
+            let memo = SizeMemo(previous: loadScanCache()?.sizes ?? [:], now: now)
+            let result = runFullScan(includeSystem: includeSystem, now: now, clock: clock, sizeMemo: memo) { msg in
+                // The library indents sub-steps for the CLI ("  · listing…");
+                // the window shows the line on its own, so the bullet goes.
+                let line = msg.drop { $0 == " " || $0 == "·" }
                 DispatchQueue.main.async {
-                    vm.progressMessage = msg
+                    vm.progressMessage = String(line)
                 }
             }
             let after = scanFingerprint(clock: clock)
@@ -275,7 +291,8 @@ final class ScannerViewModel {
                     includeSystem: includeSystem,
                     data: result,
                     before: before,
-                    after: after
+                    after: after,
+                    sizes: memo.entries
                 )
                 if !committed, result.incomplete != true {
                     cacheWriteFailure = "installed software changed while the scan was running"

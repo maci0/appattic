@@ -16,10 +16,7 @@ jobs:
   macos:
     runs-on: macos-15
     timeout-minutes: 30
-    # One place, so a step added later cannot miss it: every step in this job
-    # builds without AppAtticUI.
     env:
-      APPATTIC_NO_MAC_UI: "1"
       # Use Xcode’s bundled Swift with its matching SDK.
       DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
     steps:

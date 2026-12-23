@@ -23,11 +23,8 @@ Usage: bash scripts/test.sh [<filter>]
                DiskSizeTests/testParseDuKBRequiresLeadingInteger
 
 The CI jobs call this script, so a green run here is the same run there.
-It adds --disable-automatic-resolution, APPATTIC_NO_MAC_UI=1 on macOS, and a
-check that the toolchain is the one .swift-version declares. `swift test`
-builds every target in the package, and AppAtticUI needs a Swift 6 compiler
-while .swift-version pins 5.10.1, so a bare `swift test` cannot build on the
-pinned toolchain.
+It adds --disable-automatic-resolution and, on Linux and in CI, a check that
+the toolchain is the one .swift-version declares.
 
 A filter that matches no test fails rather than reporting a pass: swift test
 exits 0 having run zero tests, and core/build.sh refuses the same condition
@@ -54,10 +51,6 @@ fi
 # shellcheck source=find-swift.sh
 . "$ROOT/scripts/find-swift.sh"
 appattic_require_swift
-
-if [[ "$(uname -s)" == "Darwin" ]]; then
-    export APPATTIC_NO_MAC_UI=1
-fi
 
 # A filter that matches nothing is the silent-green failure this loop must not
 # have, and `swift test` does not catch it: XCTest exits 0 having run zero
