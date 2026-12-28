@@ -510,7 +510,7 @@ final class PackagingTests: XCTestCase {
             encoding: .utf8
         )
         XCTAssertTrue(
-            release.contains("softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5"),
+            release.contains("softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3"),
             release
         )
         XCTAssertFalse(release.contains("action-gh-release@v2\n"), release)
