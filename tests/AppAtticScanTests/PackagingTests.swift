@@ -400,10 +400,12 @@ final class PackagingTests: XCTestCase {
         XCTAssertFalse(pinned.isEmpty, sums)
         let zigNeed = try String(contentsOf: root.appendingPathComponent(".zig-version"), encoding: .utf8)
             .trimmingCharacters(in: .whitespacesAndNewlines)
+        let swiftNeed = try String(contentsOf: root.appendingPathComponent(".swift-version"), encoding: .utf8)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
         for artifact in [
             "zig-x86_64-linux-\(zigNeed).tar.xz",
-            "wasmtime-v28.0.0-x86_64-linux-c-api.tar.xz",
-            "swift-5.10.1-RELEASE-ubuntu22.04.tar.gz",
+            "wasmtime-v51.0.1-x86_64-linux-c-api.tar.xz",
+            "swift-\(swiftNeed)-RELEASE-ubuntu22.04.tar.gz",
             "linuxdeploy-x86_64.AppImage",
             "linuxdeploy-plugin-qt-x86_64.AppImage",
             "appimagetool-x86_64.AppImage",

@@ -1,13 +1,13 @@
 # SHA-256 of third-party install artifacts. Format: GNU sha256sum (hash, two spaces, name).
-# Swift 5.10.1 Ubuntu 22.04 tarballs (homebrew-core Formula/s/swift.rb bootstrap hashes)
-cab1bfffd33b79ebd49f4b7475bef6c7eb2d60cf3948cbc693d61afabd23c282  swift-5.10.1-RELEASE-ubuntu22.04.tar.gz
-871b00f0a7f96e0d28da53b232181c900a7540cb4be37fe4916c15ab411f83c9  swift-5.10.1-RELEASE-ubuntu22.04-aarch64.tar.gz
+# Swift 6.2.1 Ubuntu 22.04 tarballs (sha256 of the download.swift.org files after gpg --verify against swift.org/keys/all-keys.asc)
+5ec23d4004f760fafdbb76c21e380d3bacef1824300427a458dc88c1c0bef381  swift-6.2.1-RELEASE-ubuntu22.04.tar.gz
+ab5f3eb0349c575c38b96ed10e9a7ffa2741b0038285c12d56251a38749cadf0  swift-6.2.1-RELEASE-ubuntu22.04-aarch64.tar.gz
 # Zig 0.17.1: ziglang.org/download/index.json
 3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a  zig-x86_64-linux-0.17.1.tar.xz
 a1546d5646eb184437918d6635ca6b762a0e889eac09cef720ee7a1ed3fe7795  zig-aarch64-linux-0.17.1.tar.xz
-# Wasmtime C API 28.0.0: GitHub release assets
-23f282f333f07ec82a838928cbc86355cc4978c3618080d1a2e5714fec8411bf  wasmtime-v28.0.0-x86_64-linux-c-api.tar.xz
-6eeeae50f71a92120cb53d92d5fe57dc56cfcc03a9239dcd2ae5a06811c2233f  wasmtime-v28.0.0-aarch64-linux-c-api.tar.xz
+# Wasmtime C API 51.0.1: GitHub release assets
+a568e7d5e9beb8cd46960dd704409c7ca25d66933549601d3a4351daf4c64ede  wasmtime-v51.0.1-x86_64-linux-c-api.tar.xz
+5473bceff8baa3e8dea1ee9f2ff293caf46d0e6eaef2ded999bd3479d9c90bef  wasmtime-v51.0.1-aarch64-linux-c-api.tar.xz
 # linuxdeploy 1-alpha-20251107-1
 c20cd71e3a4e3b80c3483cef793cda3f4e990aca14014d23c544ca3ce1270b4d  linuxdeploy-x86_64.AppImage
 620095110d693282b8ebeb244a95b5e911cf8f65f76c88b4b47d16ae6346fcff  linuxdeploy-aarch64.AppImage

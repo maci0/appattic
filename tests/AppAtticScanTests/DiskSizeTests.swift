@@ -111,7 +111,7 @@ final class DiskSizeTests: XCTestCase {
         badName.removeLast()
         // unlink(2) through the raw bytes, not FileManager.removeItem(atPath:):
         // the name is 0xff, so the only String spelling of it carries U+FFFD,
-        // and on the pinned 5.10.1 Linux Foundation `fileExists(atPath:)` and
+        // and on the Swift 5.10.1 Linux Foundation `fileExists(atPath:)` and
         // `removeItem(atPath:)` trap with an illegal instruction in
         // `FileManager.string(withFileSystemRepresentation:length:)` on a path
         // holding one. The bytes are the file; use them.

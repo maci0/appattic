@@ -60,14 +60,14 @@ modules:
       - type: archive
         only-arches:
           - x86_64
-        url: https://github.com/bytecodealliance/wasmtime/releases/download/v28.0.0/wasmtime-v28.0.0-x86_64-linux-c-api.tar.xz
-        sha256: 23f282f333f07ec82a838928cbc86355cc4978c3618080d1a2e5714fec8411bf
+        url: https://github.com/bytecodealliance/wasmtime/releases/download/v51.0.1/wasmtime-v51.0.1-x86_64-linux-c-api.tar.xz
+        sha256: a568e7d5e9beb8cd46960dd704409c7ca25d66933549601d3a4351daf4c64ede
         strip-components: 1
       - type: archive
         only-arches:
           - aarch64
-        url: https://github.com/bytecodealliance/wasmtime/releases/download/v28.0.0/wasmtime-v28.0.0-aarch64-linux-c-api.tar.xz
-        sha256: 6eeeae50f71a92120cb53d92d5fe57dc56cfcc03a9239dcd2ae5a06811c2233f
+        url: https://github.com/bytecodealliance/wasmtime/releases/download/v51.0.1/wasmtime-v51.0.1-aarch64-linux-c-api.tar.xz
+        sha256: 5473bceff8baa3e8dea1ee9f2ff293caf46d0e6eaef2ded999bd3479d9c90bef
         strip-components: 1
   - name: zig
     buildsystem: simple

@@ -85,6 +85,7 @@ build_cli() {
             -Xswiftc -file-prefix-map -Xswiftc "$tree=." \
             -Xswiftc -debug-prefix-map -Xswiftc "$tree=." \
             -Xswiftc -Xfrontend -Xswiftc -no-clang-module-breadcrumbs \
+            -Xswiftc -Xfrontend -Xswiftc -disable-incremental-llvm-codegen \
             -Xcc "-ffile-prefix-map=$tree=." \
             -Xcc "-fdebug-prefix-map=$tree=." \
             -Xcc "-fmacro-prefix-map=$tree=." \

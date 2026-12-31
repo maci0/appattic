@@ -8,7 +8,7 @@ What AppAttic does and how to use it: [README.md](README.md). Architecture: [`co
 bash scripts/linux-deps.sh   # preflight, on Linux or macOS
 ```
 
-The preflight reports each dependency as `present` or `missing` against the pins (Swift 5.10.1 in `.swift-version`, Zig 0.17.1 in `.zig-version`), with an install hint after each `missing` line. A tool it reports present is not why a gate fails; the ones it names are the remaining setup. Each `--install-*` flag installs the tool its `missing` line names:
+The preflight reports each dependency as `present` or `missing` against the pins (Swift 6.2.1 in `.swift-version`, Zig 0.17.1 in `.zig-version`), with an install hint after each `missing` line. A tool it reports present is not why a gate fails; the ones it names are the remaining setup. Each `--install-*` flag installs the tool its `missing` line names:
 
 ```bash
 ./scripts/linux-deps.sh --install              # Qt 6 headers, cmake, ninja, pkg-config, clang (root)
@@ -61,7 +61,7 @@ bash scripts/lint.sh
 
 `bash scripts/check.sh --help` lists each mode's steps. `--core` is for work in `core/src/`, `core/host/`, or `packaging/`; it is not the CI gate, and its last line names the Swift steps it skipped. The default mode refuses to start without Swift, so an unrun test cannot pass unnoticed.
 
-Use `scripts/test.sh`, not `swift test`. It passes `--disable-automatic-resolution`, checks the toolchain against `.swift-version` (on Linux and in CI), and on macOS also compiles the window. On macOS 27 the Command Line Tools ship no XCTest, so the suite needs Xcode there. CI calls the same script. Its macOS job uses Xcode 16.4 and checks the bundled Swift against `.swift-version-macos-ci`.
+Use `scripts/test.sh`, not `swift test`. It passes `--disable-automatic-resolution`, checks the toolchain against `.swift-version` (on Linux and in CI), and on macOS also compiles the window. On macOS 27 the Command Line Tools ship no XCTest, so the suite needs Xcode there. CI calls the same script. Its macOS job uses Xcode 26.1.1 and checks the bundled Swift against `.swift-version-macos-ci`.
 
 A filter that matches no test fails rather than passing. `swift test` exits 0 after running zero tests, so a misspelled class reads green; `scripts/test.sh` refuses that, and `core/build.sh` does the same for a `zig test` filter. The Zig filter is scoped to the named module, because `zig test` on one file also runs the tests of every file it imports, and an unscoped name could go green while the module you edited went untested.
 
@@ -96,7 +96,7 @@ The race checks cover the three places that run their own threads: the C host's 
 
 ### CI
 
-`.github/workflows/linux.yml` runs on every push and PR: `lint`, `test` (Ubuntu 24.04: tests, race checks, CLI contract, the three double builds, Qt link), `jammy` (`swift:5.10.1-jammy` container), `archlinux` (Qt link), and `macos` (tests, which compile the window, and CLI). Container images are digest-pinned. Actions are pinned to a commit SHA with a `# vX.Y.Z` comment, which Dependabot (`.github/dependabot.yml`) reads, so pin bumps arrive as PRs. `scripts/deps.sh check` fails when a workflow's Swift version disagrees with `.swift-version`.
+`.github/workflows/linux.yml` runs on every push and PR: `lint`, `test` (Ubuntu 24.04: tests, race checks, CLI contract, the three double builds, Qt link), `jammy` (`swift:6.2.1-jammy` container), `archlinux` (Qt link), and `macos` (tests, which compile the window, and CLI). Container images are digest-pinned. Actions are pinned to a commit SHA with a `# vX.Y.Z` comment, which Dependabot (`.github/dependabot.yml`) reads, so pin bumps arrive as PRs. `scripts/deps.sh check` fails when a workflow's Swift version disagrees with `.swift-version`.
 
 The two Dockerfiles run the same build as CI's Ubuntu and Arch jobs (tests, CLI, Qt window, link proof); no workflow builds them:
 

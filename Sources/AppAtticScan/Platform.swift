@@ -115,7 +115,7 @@ public enum DistroPackageManager: String, Sendable {
     case apt
     case dpkg
     case dnf
-    // The pinned toolchain (Swift 5.10.1) fails to resolve a case literally
+    // Swift 5.10.1 fails to resolve a case literally
     // spelled `zypper` on this enum, failing the build with "has no member".
     // The raw value is what every manager string, JSON field, and generated
     // script compares against, so renaming the case fixes the compiler without

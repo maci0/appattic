@@ -53,7 +53,7 @@ EOF
 done
 
 # --core is for a contributor editing core/src/, core/host/ or packaging, who
-# has zig, cc and shellcheck but not a Swift 5.10.1 toolchain. None of the
+# has zig, cc and shellcheck but not the pinned Swift toolchain. None of the
 # steps below need it, and requiring it first would leave the gate unreachable
 # for exactly the work it was written to cover.
 if [[ "$RUN_SWIFT" -eq 1 ]]; then
