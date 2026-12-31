@@ -182,7 +182,7 @@ if [[ "$RUN_SWIFT" -eq 1 ]]; then
         echo "           bash scripts/linux-deps.sh --install-swift"
         # Same rule as appattic_require_zig and the Qt gate: a local checkout
         # without the toolchain is a note, CI never passes on the skip. A CI
-        # that installed 5.10.1 and could not find it here is a PATH problem,
+        # that installed Swift and could not find it here is a PATH problem,
         # and a green step would hide it.
         if [[ "${CI:-}" == "true" ]]; then
             echo "error: swift missing in CI; this step needs it" >&2

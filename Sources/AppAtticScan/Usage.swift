@@ -363,8 +363,8 @@ func historyBytesAreASCII(_ bytes: [UInt8]) -> Bool {
 
 /// The line at `pos`: its end (past the newline, or `b.count` at EOF) and the
 /// end with every trailing CR dropped, not just one. A `\r\r\n` line would
-/// otherwise leave a CR on the token this keeps whole, where the regex path
-/// normalizes the CRLF away and reads the command.
+/// otherwise leave a CR on the token this keeps whole. `historyLines` drops
+/// them for the regex path.
 func hxLine(_ b: [UInt8], _ pos: Int) -> (end: Int, stop: Int) {
     var end = pos
     while end < b.count, b[end] != 0x0A { end += 1 }
@@ -612,19 +612,20 @@ func parseFishHistoryASCII(_ bytes: [UInt8], index: inout HistoryIndex, keep: Se
     }
 }
 
-/// Split history text on LF the way `parseHistoryASCII` splits bytes. CRLF is
-/// normalized first: `components(separatedBy: "\n")` is grapheme-aware on some
-/// Foundations, where "\r\n" is a single cluster and the LF is never found, so
-/// two history lines read as one.
+/// Split history text on LF bytes and drop every trailing CR, as `hxLine` does.
+/// `String` splitting treats "\r\n" as one character, so on Swift 6.2 it never
+/// finds the LF of a `\r\r\n` line.
 func historyLines(_ text: String) -> [String] {
-    text.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n")
+    text.utf8.split(separator: 0x0A, omittingEmptySubsequences: false).map { raw in
+        var line = raw
+        while line.last == 0x0D { line.removeLast() }
+        return String(decoding: line, as: UTF8.self)
+    }
 }
 
 func parseHistoryFileRegex(_ text: String, index: inout HistoryIndex, keep: Set<String>? = nil) {
-    for (n, raw) in historyLines(text).enumerated() {
+    for (n, line) in historyLines(text).enumerated() {
         if n >= maxHistoryLines { break }
-        var line = raw
-        if line.hasSuffix("\r") { line.removeLast() }
         if line.trimmingCharacters(in: .whitespaces).isEmpty || line.hasPrefix("#") { continue }
         let ns = line as NSString
         let range = NSRange(location: 0, length: ns.length)
@@ -657,10 +658,8 @@ func parseHistoryFileRegex(_ text: String, index: inout HistoryIndex, keep: Set<
 
 func parseFishHistoryRegex(_ text: String, index: inout HistoryIndex, keep: Set<String>? = nil) {
     var pending: String?
-    for (n, raw) in historyLines(text).enumerated() {
+    for (n, line) in historyLines(text).enumerated() {
         if n >= maxHistoryLines { break }
-        var line = raw
-        if line.hasSuffix("\r") { line.removeLast() }
         let ns = line as NSString
         let range = NSRange(location: 0, length: ns.length)
         if let m = fishCmdRE.firstMatch(in: line, range: range), m.numberOfRanges >= 2,

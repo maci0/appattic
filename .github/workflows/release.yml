@@ -35,10 +35,10 @@ jobs:
       - name: Check the tag matches the declared version, and is not already released
         if: startsWith(github.ref, 'refs/tags/')
         run: bash scripts/check-version.sh --tag "$GITHUB_REF_NAME"
-      # shortcut: v3 fails to verify the pinned Swift download, upgrade when its installer supports 5.10.1.
+      # shortcut: v3 failed to verify the Swift 5.10.1 download, upgrade once it is shown to install the .swift-version toolchain.
       - uses: swift-actions/setup-swift@7ca6abe6b3b0e8b5421b88be48feee39cbf52c6a # v2.4.0
         with:
-          swift-version: "5.10.1"
+          swift-version: "6.2.1"
       - name: Test scan library
         run: bash scripts/test.sh
 
@@ -103,7 +103,7 @@ jobs:
       - name: Install Swift
         uses: swift-actions/setup-swift@7ca6abe6b3b0e8b5421b88be48feee39cbf52c6a # v2.4.0
         with:
-          swift-version: "5.10.1"
+          swift-version: "6.2.1"
       - name: Install Qt 6 and build tools
         run: sudo bash scripts/linux-deps.sh --install
       - name: Install Wasmtime C API
@@ -179,7 +179,7 @@ jobs:
       # red scan suite stops the release at the gate instead of here.
       - uses: swift-actions/setup-swift@7ca6abe6b3b0e8b5421b88be48feee39cbf52c6a # v2.4.0
         with:
-          swift-version: "5.10.1"
+          swift-version: "6.2.1"
       - name: Build AppAtticUI
         run: |
           set -euo pipefail

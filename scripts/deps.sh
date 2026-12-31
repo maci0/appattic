@@ -46,12 +46,12 @@ EOF
 # `.zig-version`) is what pins it. check keeps this table, the checksum file,
 # and the download sites in agreement; sbom turns it into the inventory.
 ARTIFACTS=$(cat <<'EOF'
-swift-5.10.1-RELEASE-ubuntu22.04.tar.gz|5.10.1|pkg:generic/swift|https://download.swift.org|https://download.swift.org/swift-5.10.1-release/ubuntu2204/swift-5.10.1-release/swift-5.10.1-RELEASE-ubuntu22.04.tar.gz|
-swift-5.10.1-RELEASE-ubuntu22.04-aarch64.tar.gz|5.10.1|pkg:generic/swift|https://download.swift.org|https://download.swift.org/swift-5.10.1-release/ubuntu2204-aarch64/swift-5.10.1-release/swift-5.10.1-RELEASE-ubuntu22.04-aarch64.tar.gz|
+swift-6.2.1-RELEASE-ubuntu22.04.tar.gz|6.2.1|pkg:generic/swift|https://download.swift.org|https://download.swift.org/swift-6.2.1-release/ubuntu2204/swift-6.2.1-RELEASE/swift-6.2.1-RELEASE-ubuntu22.04.tar.gz|
+swift-6.2.1-RELEASE-ubuntu22.04-aarch64.tar.gz|6.2.1|pkg:generic/swift|https://download.swift.org|https://download.swift.org/swift-6.2.1-release/ubuntu2204-aarch64/swift-6.2.1-RELEASE/swift-6.2.1-RELEASE-ubuntu22.04-aarch64.tar.gz|
 zig-x86_64-linux-0.17.1.tar.xz|0.17.1|pkg:generic/zig|https://ziglang.org/download/0.17.1|https://ziglang.org/download/0.17.1/zig-x86_64-linux-0.17.1.tar.xz|
 zig-aarch64-linux-0.17.1.tar.xz|0.17.1|pkg:generic/zig|https://ziglang.org/download/0.17.1|https://ziglang.org/download/0.17.1/zig-aarch64-linux-0.17.1.tar.xz|
-wasmtime-v28.0.0-x86_64-linux-c-api.tar.xz|28.0.0|pkg:github/bytecodealliance/wasmtime|https://github.com/bytecodealliance/wasmtime/releases|https://github.com/bytecodealliance/wasmtime/releases/download/v28.0.0/wasmtime-v28.0.0-x86_64-linux-c-api.tar.xz|WASMTIME_C_API_VERSION:-28.0.0
-wasmtime-v28.0.0-aarch64-linux-c-api.tar.xz|28.0.0|pkg:github/bytecodealliance/wasmtime|https://github.com/bytecodealliance/wasmtime/releases|https://github.com/bytecodealliance/wasmtime/releases/download/v28.0.0/wasmtime-v28.0.0-aarch64-linux-c-api.tar.xz|WASMTIME_C_API_VERSION:-28.0.0
+wasmtime-v51.0.1-x86_64-linux-c-api.tar.xz|51.0.1|pkg:github/bytecodealliance/wasmtime|https://github.com/bytecodealliance/wasmtime/releases|https://github.com/bytecodealliance/wasmtime/releases/download/v51.0.1/wasmtime-v51.0.1-x86_64-linux-c-api.tar.xz|WASMTIME_C_API_VERSION:-51.0.1
+wasmtime-v51.0.1-aarch64-linux-c-api.tar.xz|51.0.1|pkg:github/bytecodealliance/wasmtime|https://github.com/bytecodealliance/wasmtime/releases|https://github.com/bytecodealliance/wasmtime/releases/download/v51.0.1/wasmtime-v51.0.1-aarch64-linux-c-api.tar.xz|WASMTIME_C_API_VERSION:-51.0.1
 linuxdeploy-x86_64.AppImage|1-alpha-20251107-1|pkg:github/linuxdeploy/linuxdeploy|https://github.com/linuxdeploy/linuxdeploy|https://github.com/linuxdeploy/linuxdeploy/releases/download/1-alpha-20251107-1/linuxdeploy-x86_64.AppImage|LINUXDEPLOY_VER=1-alpha-20251107-1
 linuxdeploy-aarch64.AppImage|1-alpha-20251107-1|pkg:github/linuxdeploy/linuxdeploy|https://github.com/linuxdeploy/linuxdeploy|https://github.com/linuxdeploy/linuxdeploy/releases/download/1-alpha-20251107-1/linuxdeploy-aarch64.AppImage|LINUXDEPLOY_VER=1-alpha-20251107-1
 linuxdeploy-plugin-qt-x86_64.AppImage|1-alpha-20250213-1|pkg:github/linuxdeploy/linuxdeploy-plugin-qt|https://github.com/linuxdeploy/linuxdeploy-plugin-qt|https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/1-alpha-20250213-1/linuxdeploy-plugin-qt-x86_64.AppImage|LINUXDEPLOY_PLUGIN_QT_VER=1-alpha-20250213-1
@@ -356,7 +356,7 @@ flatpak_platform_rows() {
 }
 
 # The default a fetcher installs with, read out of the assignment it reads the
-# environment or a version file for: `WASMTIME_VER="${WASMTIME_C_API_VERSION:-28.0.0}"`
+# environment or a version file for: `WASMTIME_VER="${WASMTIME_C_API_VERSION:-51.0.1}"`
 # resolves to the text between `:-` and `}`, which is the version a run with an
 # empty WASMTIME_C_API_VERSION gets. A second spelling of the same pin that
 # lives only in a script is a version nothing else in this tree can see, so a
@@ -732,11 +732,12 @@ check_artifact_versions_in_tree() {
         # This file is the table the check compares against; it would only
         # report each pin against itself.
         [[ "$manifest" == "$_script_dir/deps.sh" ]] && continue
-        local found name_version expected_zig="$zig"
-        # The v3.4.0 source archive requires its own Zig pin.
+        local found name_version expected_zig="$zig" expected_wasmtime="$wasmtime"
+        # The v3.4.0 source archive requires its own Zig and Wasmtime pins.
         if [[ "$manifest" == "$ROOT/packaging/aur/appattic-qt/PKGBUILD" ]] &&
             grep -Fxq 'pkgver=3.4.0' "$manifest"; then
             expected_zig=0.17.0
+            expected_wasmtime=28.0.0
         fi
         while IFS= read -r found; do
             [[ -n "$found" ]] || continue
@@ -750,8 +751,8 @@ check_artifact_versions_in_tree() {
                 wasmtime-v*.tar.xz)
                     name_version="${found#wasmtime-v}"
                     name_version="${name_version%%-*}"
-                    [[ "$name_version" == "$wasmtime" ]] \
-                        || fail "${manifest#"$ROOT"/}: $found, the table pins $wasmtime"
+                    [[ "$name_version" == "$expected_wasmtime" ]] \
+                        || fail "${manifest#"$ROOT"/}: $found, expected Wasmtime $expected_wasmtime"
                     ;;
                 *)
                     # A pinned name this scan cannot read a version out of, so

@@ -48,7 +48,7 @@ fi
 
 APP_ID="org.appattic.AppAttic"
 KDE_RUNTIME="${KDE_RUNTIME:-6.10}"
-WASMTIME_VER="${WASMTIME_C_API_VERSION:-28.0.0}"
+WASMTIME_VER="${WASMTIME_C_API_VERSION:-51.0.1}"
 # shellcheck source=find-zig.sh
 . "$_script_dir/find-zig.sh"
 ZIG_VER="$(appattic_zig_version)" || exit 1

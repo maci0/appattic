@@ -18,7 +18,7 @@ jobs:
     timeout-minutes: 30
     env:
       # Use Xcode’s bundled Swift with its matching SDK.
-      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
+      DEVELOPER_DIR: /Applications/Xcode_26.1.1.app/Contents/Developer
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -37,7 +37,7 @@ jobs:
             .swiftpm
           # Include the runner image so a toolchain change cannot restore old builds.
           key: >-
-            ${{ runner.os }}-macos-15-xcode-16.4-${{ github.job }}-${{
+            ${{ runner.os }}-macos-15-xcode-26.1.1-${{ github.job }}-${{
             hashFiles('Package.resolved', 'Package.swift', '.swift-version-macos-ci',
             'Sources/**/*.swift', 'tests/**/*.swift',
             'benchmarks/**/*.swift') }}
@@ -174,12 +174,11 @@ jobs:
       # image ships a newer Swift in that directory and `scripts/find-swift.sh`
       # takes the first `swift` it finds, so the pinned toolchain is installed
       # after them: anywhere earlier and this job builds against a compiler the
-      # tree does not pin (5.10.1 is what it needs, which is a 6.4 refusal in
-      # this job's history).
+      # tree does not pin, and scripts/test.sh refuses it.
       - name: Install Swift
         uses: swift-actions/setup-swift@7ca6abe6b3b0e8b5421b88be48feee39cbf52c6a # v2.4.0
         with:
-          swift-version: "5.10.1"
+          swift-version: "6.2.1"
       - name: Test scan library
         # scripts/test.sh, not the raw command: it carries the
         # --disable-automatic-resolution flag, the AppAtticScanTests filter
@@ -200,7 +199,7 @@ jobs:
         # fan-out was the one thread pool with no sanitizer gate.
         #
         # After the Swift install, not beside the --qt step above: the pinned
-        # 5.10.1 toolchain has to be on PATH first, which is the same ordering
+        # toolchain has to be on PATH first, which is the same ordering
         # reason the install step itself carries.
         if: steps.swift_test.outcome == 'success'
         run: bash scripts/race-check.sh --swift
@@ -276,7 +275,7 @@ jobs:
   jammy:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
-    container: swift:5.10.1-jammy@sha256:ffc42e399ad0cad324f68d58f65e4d5f2c22eb9df73c4dfa249e898d497254b3
+    container: swift:6.2.1-jammy@sha256:6e33c70a59180c9b518f67728538312975cb3891177d20215cd2e31bdfe70791
     # `shell: bash` on every step in this job, and the reason is the
     # container. A step with no `shell:` runs under `sh -e {0}`, and this
     # job's image has dash at /bin/sh, not bash. The runner hands a

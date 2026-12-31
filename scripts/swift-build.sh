@@ -9,6 +9,7 @@
 # Map both Swift metadata and the Clang importer's paths; -Xcc alone leaves
 # Swift source paths in the release binary.
 # Clang module breadcrumbs reference build-only caches whose hashes vary by root.
+# Incremental LLVM codegen writes .swift_modhash, whose hashes vary by root on Swift 6.2.
 appattic_swift_build() {
     local config="$1"; shift
     local root
@@ -17,6 +18,7 @@ appattic_swift_build() {
         -Xswiftc -file-prefix-map -Xswiftc "$root=." \
         -Xswiftc -debug-prefix-map -Xswiftc "$root=." \
         -Xswiftc -Xfrontend -Xswiftc -no-clang-module-breadcrumbs \
+        -Xswiftc -Xfrontend -Xswiftc -disable-incremental-llvm-codegen \
         -Xcc "-ffile-prefix-map=$root=." \
         -Xcc "-fdebug-prefix-map=$root=." \
         -Xcc "-fmacro-prefix-map=$root=." \

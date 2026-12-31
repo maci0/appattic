@@ -13,7 +13,7 @@ The CLI deletes nothing you have not seen: cleanup is a shell script it prints f
 
 | Part | Platforms | State |
 |---|---|---|
-| `appattic` CLI and the `AppAtticScan` Swift library | macOS, Linux | Works. Built and tested in CI on Ubuntu 24.04, a Swift 5.10.1 jammy container, Arch, and macOS |
+| `appattic` CLI and the `AppAtticScan` Swift library | macOS, Linux | Works. Built and tested in CI on Ubuntu 24.04, a Swift 6.2.1 jammy container, Arch, and macOS |
 | `appattic-qt` window (C++ Qt 6 Widgets, scans through the Zig WASM core in [`core/`](core/README.md)) | Linux | Works. Linked and smoke-tested in CI on Ubuntu and Arch; released as an x86_64 AppImage |
 | `AppAtticUI` window (SwiftUI) | macOS | Works. `./build.sh` builds `AppAttic.app` with the host's Xcode or Command Line Tools Swift. Not built in CI or released |
 
@@ -42,7 +42,7 @@ bash scripts/linux-deps.sh   # preflight: what is present, what is missing (also
 ./run.sh --ui                # the window
 ```
 
-On Linux, `./build.sh` needs Swift 5.10.1 (`.swift-version`) and looks for it on `PATH`, then in `/opt/swift/usr/bin`, then `.deps/swift/usr/bin`; a missing toolchain is a named error. On macOS it uses the Swift that Xcode or the Command Line Tools ship. The Linux window also needs Qt 6 Widgets headers, Zig, and the Wasmtime C API; without Qt, `./build.sh` still builds the CLI. The CLI needs no Qt and no display. Toolchain setup, the AppImage and Flatpak builds, and the test gates are in [CONTRIBUTING.md](CONTRIBUTING.md).
+On Linux, `./build.sh` needs Swift 6.2.1 (`.swift-version`) and looks for it on `PATH`, then in `/opt/swift/usr/bin`, then `.deps/swift/usr/bin`; a missing toolchain is a named error. On macOS it uses the Swift that Xcode or the Command Line Tools ship. The Linux window also needs Qt 6 Widgets headers, Zig, and the Wasmtime C API; without Qt, `./build.sh` still builds the CLI. The CLI needs no Qt and no display. Toolchain setup, the AppImage and Flatpak builds, and the test gates are in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## CLI
 
